@@ -14,6 +14,8 @@ const MODELS = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3-flash-
 
 const PROMPT = `You are a social listening analyst for Bahria Town Pvt Ltd (the real-estate developer behind Bahria Town Karachi, Lahore, Islamabad/Rawalpindi). Classify Facebook posts. Posts may be in English, Urdu script, or Roman Urdu.
 
+Judge each post only from its own caption or extracted text, plus the author name. Do not infer complaint, scam, fraud, criticism, or praise from any search query, group name, or collection source. If the text itself is only a place name or has no clear tone, do not invent a negative complaint.
+
 For each post return:
 - sentiment: one of "positive", "negative", "neutral", "irrelevant", judged relative to Bahria Town Pvt Ltd / Bahria Town residents and the company's reputation.
   - negative: complaints about Bahria Town management, utilities, maintenance, security, charges, fraud/scam allegations involving Bahria Town or its projects, legal/court trouble for Bahria Town or Malik Riaz, criticism.
@@ -37,11 +39,8 @@ Posts:
 const VALID = new Set(["positive", "negative", "neutral", "irrelevant"]);
 
 type ClassifyInput = {
-  sourceName: string;
   authorName: string;
   text: string;
-  postUrl?: string;
-  authorUrl?: string | null;
   authorType?: AuthorType | null;
 };
 
@@ -61,10 +60,7 @@ function encodePosts(posts: ClassifyInput[]) {
   return JSON.stringify(
     posts.map((p, i) => ({
       i,
-      source: p.sourceName,
       author: p.authorName,
-      authorUrl: p.authorUrl || null,
-      postUrl: p.postUrl || null,
       knownAuthorType: p.authorType === "person" || p.authorType === "page" ? p.authorType : null,
       text: (p.text || "").slice(0, 1500),
     }))

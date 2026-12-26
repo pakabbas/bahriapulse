@@ -123,7 +123,13 @@ export async function POST() {
       (await col.find({ postUrl: { $in: unique.map((p) => p.postUrl) } }, { projection: { postUrl: 1 } }).toArray()).map((d) => d.postUrl as string)
     );
     const fresh = unique.filter((p) => !existing.has(p.postUrl));
-    const cls = await classifyPosts(fresh);
+    const cls = await classifyPosts(
+      fresh.map((p) => ({
+        authorName: p.authorName,
+        text: p.text,
+        authorType: p.authorType,
+      }))
+    );
 
     let inserted = 0;
     if (fresh.length) {
@@ -131,7 +137,7 @@ export async function POST() {
         fresh.map((p, i) => ({
           updateOne: {
             filter: { postUrl: p.postUrl },
-            update: { $setOnInsert: { ...p, ...cls[i], authorType: preferAuthorType(p.authorType, cls[i]?.authorType), status: "open", firstSeenAt: new Date() } },
+            update: { $setOnInsert: { ...p, ...cls[i], authorType: preferAuthorType(p.authorType, cls[i]?.authorType), classifierInput: "content-only-v1", status: "open", firstSeenAt: new Date() } },
             upsert: true,
           },
         }))
