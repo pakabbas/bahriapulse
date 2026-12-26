@@ -2,18 +2,34 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { DEMO_ACTIVITY, DEMO_CASES, DEMO_KPIS, DEMO_MENTION_FALLBACK, DEMO_TREND } from "@/lib/demo-crm";
+import { DEMO_ACTIVITY, DEMO_CASES, DEMO_KPIS, DEMO_TREND } from "@/lib/demo-crm";
 import type { PostsResponse } from "@/lib/types";
-import { GhostLink, PageHeader, Pill, PrimaryLink } from "./ui";
+import { FigureSkeleton, GhostLink, PageHeader, Pill, PrimaryLink } from "./ui";
 
 export default function Overview() {
   const [live, setLive] = useState<PostsResponse | null>(null);
+  const [mentionsReady, setMentionsReady] = useState(false);
+  const [mentionsFailed, setMentionsFailed] = useState(false);
 
   useEffect(() => {
+    let alive = true;
     fetch("/api/posts", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => setLive(j))
-      .catch(() => setLive(null));
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("unavailable"))))
+      .then((j) => {
+        if (!alive) return;
+        setLive(j as PostsResponse);
+        setMentionsFailed(false);
+        setMentionsReady(true);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setLive(null);
+        setMentionsFailed(true);
+        setMentionsReady(true);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const maxMentions = Math.max(...DEMO_TREND.map((d) => d.mentions));
@@ -35,15 +51,23 @@ export default function Overview() {
 
       <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "Stored mentions", value: live?.totalAll ?? DEMO_MENTION_FALLBACK.totalAll, note: live ? "Live listening store" : "Demo snapshot" },
-          { label: "Negative mentions", value: live?.counts.negative ?? DEMO_MENTION_FALLBACK.negative, note: live ? "Need a response" : "Demo snapshot" },
-          { label: "Pending review", value: live?.counts.pending ?? DEMO_MENTION_FALLBACK.pending, note: live ? "Pipeline queue" : "Demo snapshot" },
-          { label: "Open resident cases", value: DEMO_CASES.filter((c) => c.status !== "Resolved").length, note: "Demo CRM" },
+          { label: "Stored mentions", value: live?.totalAll, note: "Live listening store", live: true },
+          { label: "Negative mentions", value: live?.counts.negative, note: "Need a response", live: true },
+          { label: "Pending review", value: live?.counts.pending, note: "Pipeline queue", live: true },
+          { label: "Open resident cases", value: DEMO_CASES.filter((c) => c.status !== "Resolved").length, note: "Demo CRM", live: false },
         ].map((k) => (
           <div key={k.label} className="bp-card rounded-2xl p-4">
             <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{k.label}</div>
-            <div className="font-display mt-2 text-3xl text-ink">{k.value}</div>
-            <div className="mt-2 text-xs text-muted">{k.note}</div>
+            <div className="font-display mt-2 text-3xl text-ink">
+              {k.live && !mentionsReady ? (
+                <FigureSkeleton className="h-8 w-16" />
+              ) : k.live && (mentionsFailed || k.value == null) ? (
+                <span className="text-lg text-muted">Unavailable</span>
+              ) : (
+                k.value
+              )}
+            </div>
+            <div className="mt-2 text-xs text-muted">{k.live && !mentionsReady ? <FigureSkeleton className="h-3 w-24" /> : k.note}</div>
           </div>
         ))}
       </section>

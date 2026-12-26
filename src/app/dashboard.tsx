@@ -6,7 +6,7 @@ import type { AuthorType, PostDoc, PostsResponse, PostType, Sentiment, Status } 
 import { buildDemoPostsResponse } from "@/lib/demo-crm";
 import { DATE_PRESETS, pktYmd, rangeForPreset, type DatePreset } from "@/lib/date-range";
 import { POST_TYPE_LABEL, POST_TYPES } from "@/lib/post-type";
-import { DemoBanner } from "./ui";
+import { DemoBanner, FigureSkeleton } from "./ui";
 
 const SENTIMENTS: { key: Sentiment | "all" | "pending"; label: string }[] = [
   { key: "all", label: "All" },
@@ -162,6 +162,7 @@ export default function Dashboard() {
     }
   }
 
+  const ready = !!data;
   const counts = data?.counts ?? { total: 0, negative: 0, positive: 0, neutral: 0, irrelevant: 0, pending: 0 };
   const posts = data?.posts ?? [];
   const filtersActive =
@@ -201,10 +202,21 @@ export default function Dashboard() {
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="rounded-2xl border border-[var(--bp-line)] bg-white/80 px-4 py-3 text-sm text-muted shadow-sm">
-              <div>
-                <span className="font-semibold text-ink">{data?.totalAll ?? "—"}</span> posts stored
-              </div>
-              <div className="mt-0.5 text-xs">Last synced {fmtPKT(data?.lastSyncedAt)}</div>
+              {ready ? (
+                <>
+                  <div>
+                    <span className="font-semibold text-ink">{data.totalAll}</span> posts stored
+                  </div>
+                  <div className="mt-0.5 text-xs">Last synced {fmtPKT(data.lastSyncedAt)}</div>
+                </>
+              ) : (
+                <div aria-busy="true" aria-label="Loading mention totals">
+                  <FigureSkeleton className="h-4 w-28" />
+                  <div className="mt-2">
+                    <FigureSkeleton className="h-3 w-36" />
+                  </div>
+                </div>
+              )}
             </div>
             <div className="flex gap-2">
               <button
@@ -230,7 +242,7 @@ export default function Dashboard() {
             <DemoBanner>Preview mentions for this workspace. The live feed is currently unavailable.</DemoBanner>
           </div>
         ) : null}
-        {counts.pending > 0 && (
+        {ready && counts.pending > 0 && (
           <Link
             href="/pipeline"
             className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-sm"
@@ -261,12 +273,14 @@ export default function Dashboard() {
                 <div className={"text-[11px] font-semibold uppercase tracking-[0.16em] " + (k.key === "total" ? "text-white/70" : "text-muted")}>
                   {k.label}
                 </div>
-                <div className={"mt-2 font-display text-3xl leading-none " + tone.num}>{data ? value : "—"}</div>
+                <div className={"mt-2 font-display text-3xl leading-none " + tone.num}>
+                  {ready ? value : <FigureSkeleton className={"h-8 w-14 " + (k.key === "total" ? "bg-white/25" : "")} />}
+                </div>
                 <div className={"mt-3 h-1.5 overflow-hidden rounded-full " + (k.key === "total" ? "bg-white/15" : "bg-black/5")}>
-                  <div className={"h-full rounded-full " + tone.bar} style={{ width: share + "%" }} />
+                  {ready ? <div className={"h-full rounded-full " + tone.bar} style={{ width: share + "%" }} /> : <div className="bp-skeleton h-full w-2/3 rounded-full" />}
                 </div>
                 <div className={"mt-2 text-[11px] " + (k.key === "total" ? "text-white/60" : "text-muted")}>
-                  {!data ? "Waiting for feed" : k.key === "total" ? "Across all sources" : share + "% of reviewed"}
+                  {ready ? (k.key === "total" ? "Across all sources" : share + "% of reviewed") : <FigureSkeleton className="h-3 w-20" />}
                 </div>
               </button>
             );
@@ -313,8 +327,12 @@ export default function Dashboard() {
                   }
                 >
                   {s.label}
-                  {s.key !== "all" && data ? (
-                    <span className="ml-1.5 text-[11px] opacity-70">{counts[s.key] ?? 0}</span>
+                  {s.key !== "all" && ready ? (
+                    <span className="ml-1.5 text-[11px] opacity-70">{counts[s.key]}</span>
+                  ) : s.key !== "all" ? (
+                    <span className="ml-1.5 inline-block">
+                      <FigureSkeleton className="h-3 w-5 align-middle" />
+                    </span>
                   ) : null}
                 </button>
               ))}
@@ -338,8 +356,8 @@ export default function Dashboard() {
                 className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
               >
                 <option value="all">All statuses</option>
-                <option value="open">Open ({data?.statusCounts.open ?? 0})</option>
-                <option value="addressed">Addressed ({data?.statusCounts.addressed ?? 0})</option>
+                <option value="open">{ready ? `Open (${data.statusCounts.open})` : "Open"}</option>
+                <option value="addressed">{ready ? `Addressed (${data.statusCounts.addressed})` : "Addressed"}</option>
               </select>
               <select
                 value={authorType}
@@ -347,9 +365,9 @@ export default function Dashboard() {
                 className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
               >
                 <option value="all">All authors</option>
-                <option value="person">People ({authorCounts.person})</option>
-                <option value="page">Facebook Pages ({authorCounts.page})</option>
-                <option value="unknown">Unknown author ({authorCounts.unknown})</option>
+                <option value="person">{ready ? `People (${authorCounts.person})` : "People"}</option>
+                <option value="page">{ready ? `Facebook Pages (${authorCounts.page})` : "Facebook Pages"}</option>
+                <option value="unknown">{ready ? `Unknown author (${authorCounts.unknown})` : "Unknown author"}</option>
               </select>
               <select
                 value={postType}
@@ -359,7 +377,7 @@ export default function Dashboard() {
                 <option value="all">All post types</option>
                 {POST_TYPES.map((t) => (
                   <option key={t} value={t}>
-                    {t === "personal_issue" ? "Personal issues" : POST_TYPE_LABEL[t]} ({postTypeCounts[t]})
+                    {ready ? `${t === "personal_issue" ? "Personal issues" : POST_TYPE_LABEL[t]} (${postTypeCounts[t]})` : t === "personal_issue" ? "Personal issues" : POST_TYPE_LABEL[t]}
                   </option>
                 ))}
               </select>
@@ -399,8 +417,17 @@ export default function Dashboard() {
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
           <span>
-            {error && !data ? "Feed unavailable" : loading ? "Updating feed…" : "Showing " + posts.length + " post" + (posts.length === 1 ? "" : "s")}
-            {filtersActive && data ? " (filtered)" : ""}
+            {!ready ? (
+              <span className="inline-flex items-center gap-2" aria-busy="true">
+                <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[#0f5c56] border-t-transparent" />
+                Loading mentions…
+              </span>
+            ) : (
+              <>
+                {"Showing " + posts.length + " post" + (posts.length === 1 ? "" : "s")}
+                {filtersActive ? " (filtered)" : ""}
+              </>
+            )}
           </span>
           {(error || actionError) && <span className="font-medium text-rose-700">{error ? "Error: " + error : actionError}</span>}
         </div>

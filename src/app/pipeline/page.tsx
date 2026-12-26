@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { DEMO_PIPELINE_STATUS } from "@/lib/demo-crm";
-import { DemoBanner } from "../ui";
+import { DemoBanner, FigureSkeleton } from "../ui";
 
 interface Source {
   index: number;
@@ -266,7 +266,9 @@ export default function PipelinePage() {
           {cards.map((c) => (
             <div key={c.label} className="bp-card rounded-2xl p-4">
               <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{c.label}</div>
-              <div className={"mt-2 font-display text-3xl " + c.tone}>{c.value ?? "—"}</div>
+              <div className={"mt-2 font-display text-3xl " + c.tone}>
+                {status ? c.value : <FigureSkeleton className="h-8 w-14" />}
+              </div>
               <div className="mt-2 text-[11px] text-muted">{c.hint}</div>
             </div>
           ))}
@@ -311,7 +313,7 @@ export default function PipelinePage() {
             <div className="mb-1.5 flex justify-between text-xs text-muted">
               <span>Progress</span>
               <span>
-                {fetchDone}/{sources.length || 9}
+                {status ? `${fetchDone}/${sources.length}` : <FigureSkeleton className="inline-block h-3 w-10 align-middle" />}
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-[#e7eeeb]">
@@ -362,7 +364,7 @@ export default function PipelinePage() {
             <div className="mb-1.5 flex justify-between text-xs text-muted">
               <span>Reviewed</span>
               <span>
-                {classifyDone} / {classifyTotal || status?.pending || 0}
+                {status ? `${classifyDone} / ${classifyTotal || status.pending}` : <FigureSkeleton className="inline-block h-3 w-12 align-middle" />}
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-[#e7eeeb]">

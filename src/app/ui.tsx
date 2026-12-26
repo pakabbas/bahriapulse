@@ -24,6 +24,10 @@ export function PageHeader({
   );
 }
 
+export function FigureSkeleton({ className = "h-8 w-16" }: { className?: string }) {
+  return <span className={"bp-skeleton inline-block rounded-md " + className} aria-hidden />;
+}
+
 export function DemoBanner({ children }: { children?: ReactNode }) {
   return (
     <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
