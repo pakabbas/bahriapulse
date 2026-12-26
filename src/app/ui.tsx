@@ -27,7 +27,7 @@ export function PageHeader({
 export function DemoBanner({ children }: { children?: ReactNode }) {
   return (
     <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-      {children ?? "Demo workspace data for the client walkthrough. Live Facebook listening stays on Mentions and Pipeline."}
+      {children ?? "Live Facebook listening Alerts..."}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DEMO_ACTIVITY, DEMO_CASES, DEMO_KPIS, DEMO_MENTION_FALLBACK, DEMO_TREND } from "@/lib/demo-crm";
 import type { PostsResponse } from "@/lib/types";
-import { DemoBanner, GhostLink, PageHeader, Pill, PrimaryLink } from "./ui";
+import { GhostLink, PageHeader, Pill, PrimaryLink } from "./ui";
 
 export default function Overview() {
   const [live, setLive] = useState<PostsResponse | null>(null);
@@ -32,11 +32,6 @@ export default function Overview() {
         }
       />
 
-      <div className="mt-5">
-        <DemoBanner>
-          Live Facebook counts appear when the listening API is connected. Case, inbox, and team widgets below use demo CRM data for the pitch.
-        </DemoBanner>
-      </div>
 
       <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
