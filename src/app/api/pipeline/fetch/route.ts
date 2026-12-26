@@ -12,11 +12,11 @@ export async function POST(req: NextRequest) {
   }
   const body = await req.json().catch(() => ({}));
   const sourceIndex = Number(body?.sourceIndex);
-  let limit = Number(body?.limit ?? 10);
+  let limit = Number(body?.limit ?? 20);
   if (!Number.isInteger(sourceIndex) || sourceIndex < 0 || sourceIndex >= PIPELINE_SOURCES.length) {
     return NextResponse.json({ error: "Unknown source" }, { status: 400 });
   }
-  if (!Number.isFinite(limit)) limit = 10;
+  if (!Number.isFinite(limit)) limit = 20;
   limit = Math.min(50, Math.max(1, Math.round(limit)));
   const source = PIPELINE_SOURCES[sourceIndex];
   const started = Date.now();

@@ -409,6 +409,9 @@ export default function Dashboard() {
                   >
                     {p.authorType === "page" ? "Facebook Page" : p.authorType === "person" ? "Person" : "Author unknown"}
                   </span>
+                  <span className="rounded-full bg-white px-2.5 py-1 font-medium text-ink ring-1 ring-[var(--bp-line)]">
+                    {p.authorName?.trim() || "Unknown author"}
+                  </span>
                   <span
                     className={
                       "rounded-full px-2.5 py-1 font-medium " +

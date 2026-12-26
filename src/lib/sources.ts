@@ -29,4 +29,22 @@ export const PIPELINE_SOURCES: PipelineSource[] = [
     name: 'Search: "Bharia management se guzarish"',
     url: "https://www.facebook.com/search/top/?q=Bharia%20management%20se%20guzarish",
   },
+  {
+    index: 6,
+    type: "search",
+    name: 'Search: "bahria town karachi scam"',
+    url: "https://www.facebook.com/search/top?q=bahria%20town%20karachi%20scam&filters=eyJyZWNlbnRfcG9zdHM6MCI6IntcIm5hbWVcIjpcInJlY2VudF9wb3N0c1wiLFwiYXJnc1wiOlwiXCJ9In0%3D",
+  },
+  {
+    index: 7,
+    type: "search",
+    name: 'Search: "Bahria Town BTK Worst management"',
+    url: "https://www.facebook.com/search/top?q=Bahria%20Town%20BTK%20Worst%20management&filters=eyJyZWNlbnRfcG9zdHM6MCI6IntcIm5hbWVcIjpcInJlY2VudF9wb3N0c1wiLFwiYXJnc1wiOlwiXCJ9In0%3D",
+  },
+  {
+    index: 8,
+    type: "search",
+    name: 'Search: "bahria Town BTK Scam Fraud Worse My Plot"',
+    url: "https://www.facebook.com/search/top?q=bahria%20Town%20BTK%20Scam%20Fraud%20Worse%20My%20Plot",
+  },
 ];

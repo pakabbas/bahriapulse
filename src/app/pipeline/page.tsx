@@ -32,7 +32,7 @@ const LIMITS = [5, 10, 20];
 export default function PipelinePage() {
   const [status, setStatus] = useState<StatusResp | null>(null);
   const [statusErr, setStatusErr] = useState<string | null>(null);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = useState(20);
 
   const [fetching, setFetching] = useState(false);
   const [fetchDone, setFetchDone] = useState(0);
@@ -311,7 +311,7 @@ export default function PipelinePage() {
             <div className="mb-1.5 flex justify-between text-xs text-muted">
               <span>Progress</span>
               <span>
-                {fetchDone}/{sources.length || 6}
+                {fetchDone}/{sources.length || 9}
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-[#e7eeeb]">

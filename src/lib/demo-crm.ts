@@ -206,6 +206,9 @@ export const DEMO_PIPELINE_STATUS = {
     { index: 3, type: "search" as const, name: 'Search: "Bahria Town Management"', url: "https://facebook.com/search" },
     { index: 4, type: "search" as const, name: 'Search: "Request to bahria Management"', url: "https://facebook.com/search" },
     { index: 5, type: "search" as const, name: 'Search: "Bharia management se guzarish"', url: "https://facebook.com/search" },
+    { index: 6, type: "search" as const, name: 'Search: "bahria town karachi scam"', url: "https://facebook.com/search" },
+    { index: 7, type: "search" as const, name: 'Search: "Bahria Town BTK Worst management"', url: "https://facebook.com/search" },
+    { index: 8, type: "search" as const, name: 'Search: "bahria Town BTK Scam Fraud Worse My Plot"', url: "https://facebook.com/search" },
   ],
   emailAvailable: false,
 };
@@ -465,6 +468,9 @@ export const DEMO_SOURCES = [
   { name: 'Search: "Bahria Town Management"', type: "Public search", posts: 42, negative: 19, health: "Active" },
   { name: 'Search: "Request to bahria Management"', type: "Public search", posts: 29, negative: 14, health: "Active" },
   { name: 'Search: "Bharia management se guzarish"', type: "Public search", posts: 18, negative: 9, health: "Watch" },
+  { name: 'Search: "bahria town karachi scam"', type: "Public search", posts: 20, negative: 11, health: "Active" },
+  { name: 'Search: "Bahria Town BTK Worst management"', type: "Public search", posts: 20, negative: 12, health: "Active" },
+  { name: 'Search: "bahria Town BTK Scam Fraud Worse My Plot"', type: "Public search", posts: 20, negative: 14, health: "Active" },
 ];
 
 export const DEMO_TEAM = [
