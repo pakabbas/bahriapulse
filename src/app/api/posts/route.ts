@@ -20,7 +20,8 @@ export async function GET(req: NextRequest) {
     const col = db.collection("posts");
 
     const filter: Document = {};
-    if (["positive", "negative", "neutral", "irrelevant"].includes(sentiment)) filter.sentiment = sentiment;
+    if (sentiment === "pending") filter.pipelineStatus = "pending";
+    else if (["positive", "negative", "neutral", "irrelevant"].includes(sentiment)) filter.sentiment = sentiment;
     if (source !== "all") filter.sourceName = source;
     if (status === "open" || status === "addressed") filter.status = status;
     if (q) {
@@ -37,7 +38,8 @@ export async function GET(req: NextRequest) {
       col.countDocuments(),
     ]);
 
-    const counts = { total: totalAll, positive: 0, negative: 0, neutral: 0, irrelevant: 0 } as Record<string, number>;
+    const pendingCount = await col.countDocuments({ pipelineStatus: "pending" });
+    const counts = { total: totalAll, positive: 0, negative: 0, neutral: 0, irrelevant: 0, pending: pendingCount } as Record<string, number>;
     for (const s of sentAgg) if (typeof s._id === "string" && s._id in counts) counts[s._id] = s.n;
     const statusCounts = { open: 0, addressed: 0 };
     for (const s of statusAgg) if (s._id === "open" || s._id === "addressed") statusCounts[s._id as "open" | "addressed"] = s.n;
@@ -59,6 +61,8 @@ export async function GET(req: NextRequest) {
       summary: d.summary ?? "",
       category: d.category ?? "",
       status: d.status ?? "open",
+      pipelineStatus: d.pipelineStatus === "pending" ? "pending" : "processed",
+      emailedAt: d.emailedAt ? new Date(d.emailedAt).toISOString() : null,
       scrapedAt: d.scrapedAt ? new Date(d.scrapedAt).toISOString() : null,
     }));
 

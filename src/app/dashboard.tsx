@@ -1,14 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import Nav from "./nav";
 import type { PostDoc, PostsResponse, Sentiment, Status } from "@/lib/types";
 
-const SENTIMENTS: { key: Sentiment | "all"; label: string }[] = [
+const SENTIMENTS: { key: Sentiment | "all" | "pending"; label: string }[] = [
   { key: "all", label: "All" },
   { key: "negative", label: "Negative" },
   { key: "positive", label: "Positive" },
   { key: "neutral", label: "Neutral" },
   { key: "irrelevant", label: "Irrelevant" },
+  { key: "pending", label: "Pending" },
 ];
 
 const BADGE: Record<Sentiment, string> = {
@@ -55,13 +58,11 @@ export default function Dashboard() {
   const [data, setData] = useState<PostsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sentiment, setSentiment] = useState<Sentiment | "all">("all");
+  const [sentiment, setSentiment] = useState<Sentiment | "all" | "pending">("all");
   const [source, setSource] = useState("all");
   const [status, setStatus] = useState<"all" | Status>("all");
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
-  const [syncing, setSyncing] = useState(false);
-  const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -112,23 +113,7 @@ export default function Dashboard() {
     }
   }
 
-  async function sync() {
-    setSyncing(true);
-    setSyncMsg("Syncing latest posts from the 3 groups… this can take up to a minute.");
-    try {
-      const res = await fetch("/api/sync", { method: "POST" });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error || "HTTP " + res.status);
-      setSyncMsg("Sync complete: fetched " + j.fetched + " posts, " + j.newPosts + " new.");
-      await load();
-    } catch (e) {
-      setSyncMsg("Sync failed: " + (e instanceof Error ? e.message : "unknown error"));
-    } finally {
-      setSyncing(false);
-    }
-  }
-
-  const counts = data?.counts ?? { total: 0, negative: 0, positive: 0, neutral: 0, irrelevant: 0 };
+  const counts = data?.counts ?? { total: 0, negative: 0, positive: 0, neutral: 0, irrelevant: 0, pending: 0 };
   const posts = data?.posts ?? [];
   const filtersActive = sentiment !== "all" || source !== "all" || status !== "all" || debouncedQ !== "";
 
@@ -146,6 +131,7 @@ export default function Dashboard() {
 
   return (
     <div className="flex-1">
+      <Nav />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex items-center gap-3">
@@ -163,16 +149,14 @@ export default function Dashboard() {
               <span className="mx-2 text-slate-300">|</span>
               Last synced: <span className="font-medium text-slate-800">{fmtPKT(data?.lastSyncedAt)}</span>
             </div>
-            <button
-              onClick={sync}
-              disabled={syncing}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+            <Link
+              href="/pipeline"
+              className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
             >
-              {syncing ? "Syncing…" : "↻ Sync Latest"}
-            </button>
+              Open Pipeline →
+            </Link>
           </div>
         </div>
-        {syncMsg && <div className="mx-auto max-w-7xl px-4 pb-3 text-sm text-slate-600 sm:px-6">{syncMsg}</div>}
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
@@ -280,7 +264,14 @@ export default function Dashboard() {
                 }
               >
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className={"rounded-full px-2.5 py-0.5 font-semibold capitalize ring-1 " + BADGE[p.sentiment]}>{p.sentiment}</span>
+                  {p.pipelineStatus === "pending" || !p.sentiment ? (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800 ring-1 ring-amber-200">Pending</span>
+                  ) : (
+                    <span className={"rounded-full px-2.5 py-0.5 font-semibold capitalize ring-1 " + BADGE[p.sentiment]}>{p.sentiment}</span>
+                  )}
+                  {p.sentiment === "negative" && p.emailedAt ? (
+                    <span className="rounded-full bg-sky-50 px-2.5 py-0.5 font-medium text-sky-700 ring-1 ring-sky-100">Emailed</span>
+                  ) : null}
                   {p.category && <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-medium text-indigo-700 ring-1 ring-indigo-100">{p.category}</span>}
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-600">
                     {p.sourceType === "search" ? "🔎 " : "👥 "}
@@ -297,7 +288,7 @@ export default function Dashboard() {
                   <span className="ml-auto text-slate-500">{fmtPKT(p.postedAt)}</span>
                 </div>
 
-                <p className="mt-3 text-[15px] font-semibold text-slate-900">{p.summary}</p>
+                <p className="mt-3 text-[15px] font-semibold text-slate-900">{p.pipelineStatus === "pending" ? "Awaiting AI classification" : p.summary}</p>
                 <p className="mt-1 whitespace-pre-line text-sm text-slate-600">
                   {text}
                   {long && (

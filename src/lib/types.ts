@@ -1,4 +1,5 @@
 export type Sentiment = "positive" | "negative" | "neutral" | "irrelevant";
+export type PipelineStatus = "pending" | "processed";
 export type Status = "open" | "addressed";
 
 export interface PostDoc {
@@ -14,16 +15,18 @@ export interface PostDoc {
   likesCount: number;
   commentsCount: number;
   sharesCount: number;
-  sentiment: Sentiment;
+  sentiment: Sentiment | null;
   summary: string;
   category: string;
   status: Status;
   scrapedAt: string;
+  pipelineStatus: PipelineStatus;
+  emailedAt: string | null;
 }
 
 export interface PostsResponse {
   posts: PostDoc[];
-  counts: Record<Sentiment | "total", number>;
+  counts: Record<Sentiment | "total" | "pending", number>;
   sources: { name: string; type: string; count: number }[];
   statusCounts: { open: number; addressed: number };
   lastSyncedAt: string | null;

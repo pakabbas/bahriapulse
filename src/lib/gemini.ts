@@ -1,7 +1,7 @@
 export type Sentiment = "positive" | "negative" | "neutral" | "irrelevant";
 export interface Classification { sentiment: Sentiment; summary: string; category: string }
 
-const MODELS = ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-2.5-flash"];
+const MODELS = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3-flash-preview", "gemini-2.5-flash"];
 
 const PROMPT = `You are a social listening analyst for Bahria Town Pvt Ltd (the real-estate developer behind Bahria Town Karachi, Lahore, Islamabad/Rawalpindi). Classify Facebook posts. Posts may be in English, Urdu script, or Roman Urdu.
 
@@ -66,4 +66,63 @@ export async function classifyPosts(
    }
   }
   return out;
+}
+
+export async function classifyPostsStrict(
+  posts: { sourceName: string; authorName: string; text: string }[]
+): Promise<{ ok: boolean; results: Classification[]; model?: string; error?: string }> {
+  if (posts.length === 0) return { ok: true, results: [] };
+  const keys = [process.env.GEMINI_FREE_API_KEY, process.env.GEMINI_API_KEY].filter((k): k is string => !!k);
+  if (keys.length === 0) return { ok: false, results: [], error: "No Gemini API key is configured" };
+  const input = JSON.stringify(posts.map((p, i) => ({ i, source: p.sourceName, author: p.authorName, text: (p.text || "").slice(0, 1500) })));
+  let lastError = "Gemini classification failed";
+  for (const key of keys) {
+    for (const model of MODELS) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: PROMPT + input }] }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
+          }),
+        });
+        if (!res.ok) {
+          lastError = model + " HTTP " + res.status;
+          continue;
+        }
+        const d = await res.json();
+        const txt: string = (d.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+        const arr = JSON.parse(txt) as { i: number; sentiment: string; summary: string; category: string }[];
+        if (!Array.isArray(arr)) {
+          lastError = model + " returned unexpected JSON";
+          continue;
+        }
+        const results: Classification[] = posts.map((p) => ({
+          sentiment: "neutral",
+          summary: (p.text || "").replace(/\s+/g, " ").slice(0, 140),
+          category: "General Discussion",
+        }));
+        let matched = 0;
+        for (const o of arr) {
+          if (typeof o.i === "number" && o.i >= 0 && o.i < results.length && VALID.has(o.sentiment)) {
+            results[o.i] = {
+              sentiment: o.sentiment as Sentiment,
+              summary: String(o.summary || "").trim() || results[o.i].summary,
+              category: String(o.category || "General Discussion").trim(),
+            };
+            matched++;
+          }
+        }
+        if (matched === 0) {
+          lastError = model + " returned no usable classifications";
+          continue;
+        }
+        return { ok: true, results, model };
+      } catch (e) {
+        lastError = e instanceof Error ? e.message : "Gemini error";
+      }
+    }
+  }
+  return { ok: false, results: [], error: lastError };
 }
