@@ -1,0 +1,11 @@
+import { connect, getSrvUri } from "./lib-db.mjs";
+import fs from "fs";
+const env = fs.readFileSync("/workspace/bahriapulse/.env.local","utf8");
+const pw = env.match(/BP_DB_PASSWORD=(\w+)/)[1];
+fs.writeFileSync("/workspace/bahriapulse/.env.local", `BP_DB_PASSWORD=${pw}\nMONGODB_URI=${getSrvUri()}\n`, {mode:0o600});
+const c = await connect();
+const db = c.db("bahriapulse");
+await db.collection("posts").createIndex({postUrl:1},{unique:true});
+await db.collection("posts").createIndex({postedAt:-1});
+console.log("connected; indexes:", JSON.stringify(await db.collection("posts").indexes()));
+await c.close();
