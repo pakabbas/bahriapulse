@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
-import Shell from "./shell";
+import AppFrame from "./app-frame";
 import "./globals.css";
 
 const display = Fraunces({
@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${ui.variable} h-full antialiased`}>
       <body className="min-h-full text-ink">
-        <Shell>{children}</Shell>
+        <AppFrame>{children}</AppFrame>
       </body>
     </html>
   );

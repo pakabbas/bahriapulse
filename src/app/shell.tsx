@@ -12,6 +12,7 @@ import {
   Globe,
   Inbox,
   LayoutDashboard,
+  LogOut,
   Menu,
   Radio,
   Settings,
@@ -19,6 +20,7 @@ import {
   Workflow,
   X,
 } from "lucide-react";
+import { logout } from "./actions/auth";
 
 const NAV = [
   {
@@ -166,6 +168,15 @@ export default function Shell({ children }: { children: ReactNode }) {
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0c1614] text-xs font-bold text-white">SI</span>
                 <span className="text-xs font-semibold text-ink">Sidra</span>
               </div>
+              <form action={logout}>
+                <button
+                  type="submit"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm font-semibold text-ink"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span className="hidden sm:inline">Sign out</span>
+                </button>
+              </form>
             </div>
           </div>
         </header>
