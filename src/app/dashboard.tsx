@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type { AuthorType, PostDoc, PostsResponse, Sentiment, Status } from "@/lib/types";
+import type { AuthorType, PostDoc, PostsResponse, PostType, Sentiment, Status } from "@/lib/types";
 import { buildDemoPostsResponse } from "@/lib/demo-crm";
+import { DATE_PRESETS, pktYmd, rangeForPreset, type DatePreset } from "@/lib/date-range";
+import { POST_TYPE_LABEL, POST_TYPES } from "@/lib/post-type";
 import { DemoBanner } from "./ui";
 
 const SENTIMENTS: { key: Sentiment | "all" | "pending"; label: string }[] = [
@@ -65,10 +67,17 @@ export default function Dashboard() {
   const [data, setData] = useState<PostsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sentiment, setSentiment] = useState<Sentiment | "all" | "pending">("all");
+  const [sentiment, setSentiment] = useState<Sentiment | "all" | "pending">("negative");
   const [source, setSource] = useState("all");
   const [status, setStatus] = useState<"all" | Status>("all");
   const [authorType, setAuthorType] = useState<"all" | AuthorType>("all");
+  const [postType, setPostType] = useState<"all" | PostType>("personal_issue");
+  const [datePreset, setDatePreset] = useState<DatePreset>("month");
+  const [customStart, setCustomStart] = useState(pktYmd());
+  const [customEnd, setCustomEnd] = useState(pktYmd());
+  const [customOpen, setCustomOpen] = useState(false);
+  const [draftStart, setDraftStart] = useState(pktYmd());
+  const [draftEnd, setDraftEnd] = useState(pktYmd());
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -81,28 +90,38 @@ export default function Dashboard() {
     return () => clearTimeout(t);
   }, [q]);
 
+  const dateRange = useMemo(
+    () => rangeForPreset(datePreset, { start: customStart, end: customEnd }),
+    [datePreset, customStart, customEnd]
+  );
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    const from = dateRange.from.toISOString();
+    const to = dateRange.to.toISOString();
     try {
       const p = new URLSearchParams();
       if (sentiment !== "all") p.set("sentiment", sentiment);
       if (source !== "all") p.set("source", source);
       if (status !== "all") p.set("status", status);
       if (authorType !== "all") p.set("authorType", authorType);
+      if (postType !== "all") p.set("postType", postType);
+      p.set("from", from);
+      p.set("to", to);
       if (debouncedQ) p.set("q", debouncedQ);
       const res = await fetch("/api/posts?" + p.toString(), { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       setData((await res.json()) as PostsResponse);
       setDemoMode(false);
     } catch {
-      setData(buildDemoPostsResponse({ sentiment, source, status, authorType, q: debouncedQ }));
+      setData(buildDemoPostsResponse({ sentiment, source, status, authorType, postType, from, to, q: debouncedQ }));
       setDemoMode(true);
       setError(null);
     } finally {
       setLoading(false);
     }
-  }, [sentiment, source, status, authorType, debouncedQ]);
+  }, [sentiment, source, status, authorType, postType, dateRange, debouncedQ]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -145,8 +164,16 @@ export default function Dashboard() {
 
   const counts = data?.counts ?? { total: 0, negative: 0, positive: 0, neutral: 0, irrelevant: 0, pending: 0 };
   const posts = data?.posts ?? [];
-  const filtersActive = sentiment !== "all" || source !== "all" || status !== "all" || authorType !== "all" || debouncedQ !== "";
+  const filtersActive =
+    sentiment !== "all" ||
+    source !== "all" ||
+    status !== "all" ||
+    authorType !== "all" ||
+    postType !== "all" ||
+    datePreset !== "month" ||
+    debouncedQ !== "";
   const authorCounts = data?.authorTypeCounts ?? { person: 0, page: 0, unknown: 0 };
+  const postTypeCounts = data?.postTypeCounts ?? { personal_issue: 0, news: 0, listing: 0, community: 0 };
   const classified = counts.negative + counts.positive + counts.neutral + counts.irrelevant;
 
   const kpis = useMemo(
@@ -249,6 +276,33 @@ export default function Dashboard() {
         <section className="bp-card sticky top-[4.6rem] z-20 mt-6 rounded-2xl p-3 sm:p-4">
           <div className="flex flex-col gap-3">
             <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+              {DATE_PRESETS.map((d) => (
+                <button
+                  key={d.key}
+                  onClick={() => {
+                    if (d.key === "custom") {
+                      setDraftStart(customStart);
+                      setDraftEnd(customEnd);
+                      setCustomOpen(true);
+                      return;
+                    }
+                    setDatePreset(d.key);
+                  }}
+                  className={
+                    "shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold transition " +
+                    (datePreset === d.key ? "bg-[#0f5c56] text-white" : "bg-[#eef3f0] text-muted hover:text-ink")
+                  }
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            {datePreset === "custom" ? (
+              <p className="text-xs text-muted">
+                Custom range {dateRange.startYmd} to {dateRange.endYmd}
+              </p>
+            ) : null}
+            <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
               {SENTIMENTS.map((s) => (
                 <button
                   key={s.key}
@@ -265,7 +319,7 @@ export default function Dashboard() {
                 </button>
               ))}
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_minmax(14rem,1.3fr)_auto]">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_minmax(14rem,1.3fr)_auto]">
               <select
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
@@ -297,6 +351,18 @@ export default function Dashboard() {
                 <option value="page">Facebook Pages ({authorCounts.page})</option>
                 <option value="unknown">Unknown author ({authorCounts.unknown})</option>
               </select>
+              <select
+                value={postType}
+                onChange={(e) => setPostType(e.target.value as "all" | PostType)}
+                className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
+              >
+                <option value="all">All post types</option>
+                {POST_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t === "personal_issue" ? "Personal issues" : POST_TYPE_LABEL[t]} ({postTypeCounts[t]})
+                  </option>
+                ))}
+              </select>
               <label className="relative block">
                 <span className="sr-only">Search posts</span>
                 <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" fill="none" aria-hidden>
@@ -317,6 +383,9 @@ export default function Dashboard() {
                     setSource("all");
                     setStatus("all");
                     setAuthorType("all");
+                    setPostType("all");
+                    setDatePreset("month");
+                    setCustomOpen(false);
                     setQ("");
                   }}
                   className="min-h-11 rounded-xl px-3 text-sm font-semibold text-teal hover:bg-[#eef3f0]"
@@ -394,6 +463,11 @@ export default function Dashboard() {
                     <span className="rounded-full bg-sky-50 px-2.5 py-1 font-medium text-sky-700 ring-1 ring-sky-100">Emailed</span>
                   ) : null}
                   {p.category && <span className="rounded-full bg-[#eef6f4] px-2.5 py-1 font-medium text-teal ring-1 ring-[#d5e8e4]">{p.category}</span>}
+                  {p.postType ? (
+                    <span className="rounded-full bg-violet-50 px-2.5 py-1 font-medium text-violet-800 ring-1 ring-violet-100">
+                      {POST_TYPE_LABEL[p.postType]}
+                    </span>
+                  ) : null}
                   <span className="rounded-full bg-[#eef3f0] px-2.5 py-1 font-medium text-muted">
                     {p.sourceType === "search" ? "Search" : "Group"} · {p.sourceName}
                   </span>
@@ -475,6 +549,57 @@ export default function Dashboard() {
           })}
         </section>
       </main>
+
+      {customOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0c1614]/45 px-4" role="dialog" aria-modal="true" aria-labelledby="custom-range-title">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--bp-line)] bg-white p-5 shadow-[0_24px_60px_rgba(12,22,20,0.22)]">
+            <h2 id="custom-range-title" className="font-display text-2xl text-ink">
+              Custom date range
+            </h2>
+            <p className="mt-1 text-sm text-muted">Choose a start date and an end date for the mentions feed.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-medium text-ink">
+                Start date
+                <input
+                  type="date"
+                  value={draftStart}
+                  onChange={(e) => setDraftStart(e.target.value)}
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
+                />
+              </label>
+              <label className="block text-sm font-medium text-ink">
+                End date
+                <input
+                  type="date"
+                  value={draftEnd}
+                  onChange={(e) => setDraftEnd(e.target.value)}
+                  className="mt-1.5 min-h-11 w-full rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
+                />
+              </label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setCustomOpen(false)}
+                className="inline-flex min-h-11 items-center rounded-xl border border-[var(--bp-line)] px-4 text-sm font-semibold text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  if (!draftStart || !draftEnd) return;
+                  setCustomStart(draftStart);
+                  setCustomEnd(draftEnd);
+                  setDatePreset("custom");
+                  setCustomOpen(false);
+                }}
+                className="inline-flex min-h-11 items-center rounded-xl bg-[#0f5c56] px-4 text-sm font-semibold text-white"
+              >
+                Apply range
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

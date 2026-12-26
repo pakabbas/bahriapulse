@@ -2,6 +2,7 @@ export type Sentiment = "positive" | "negative" | "neutral" | "irrelevant";
 export type PipelineStatus = "pending" | "processed";
 export type Status = "open" | "addressed";
 export type AuthorType = "person" | "page" | "unknown";
+export type PostType = "personal_issue" | "news" | "listing" | "community";
 
 export interface PostDoc {
   _id: string;
@@ -21,6 +22,7 @@ export interface PostDoc {
   sentiment: Sentiment | null;
   summary: string;
   category: string;
+  postType: PostType | null;
   status: Status;
   scrapedAt?: string;
   pipelineStatus: PipelineStatus;
@@ -33,6 +35,7 @@ export interface PostsResponse {
   sources: { name: string; type: string; count: number }[];
   statusCounts: { open: number; addressed: number };
   authorTypeCounts: { person: number; page: number; unknown: number };
+  postTypeCounts: { personal_issue: number; news: number; listing: number; community: number };
   lastSyncedAt: string | null;
   totalAll: number;
 }

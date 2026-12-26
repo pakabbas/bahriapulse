@@ -1,8 +1,9 @@
-import type { AuthorType, PostDoc, PostsResponse, Sentiment, Status } from "@/lib/types";
+import type { AuthorType, PostDoc, PostsResponse, PostType, Sentiment, Status } from "@/lib/types";
+import { inDateRange } from "@/lib/date-range";
 
 export const DEMO_MENTION_FALLBACK = {
-  totalAll: 8,
-  negative: 4,
+  totalAll: 10,
+  negative: 6,
   pending: 1,
 };
 
@@ -25,6 +26,7 @@ export const DEMO_POSTS: PostDoc[] = [
     sentiment: "negative",
     summary: "Resident reports a water outage in Precinct 10-A.",
     category: "utilities",
+    postType: "personal_issue",
     status: "open",
     scrapedAt: "2026-12-26T07:00:00.000Z",
     pipelineStatus: "processed",
@@ -48,6 +50,7 @@ export const DEMO_POSTS: PostDoc[] = [
     sentiment: "negative",
     summary: "Street lighting complaint near Ali Block park.",
     category: "infrastructure",
+    postType: "personal_issue",
     status: "open",
     scrapedAt: "2026-12-26T07:00:00.000Z",
     pipelineStatus: "processed",
@@ -71,6 +74,7 @@ export const DEMO_POSTS: PostDoc[] = [
     sentiment: "irrelevant",
     summary: "Page advertisement for plot sales.",
     category: "sales",
+    postType: "listing",
     status: "addressed",
     scrapedAt: "2026-12-26T07:00:00.000Z",
     pipelineStatus: "processed",
@@ -94,6 +98,7 @@ export const DEMO_POSTS: PostDoc[] = [
     sentiment: "positive",
     summary: "Resident thanks the team for restored sanitation.",
     category: "sanitation",
+    postType: "community",
     status: "addressed",
     scrapedAt: "2026-12-26T07:00:00.000Z",
     pipelineStatus: "processed",
@@ -117,6 +122,7 @@ export const DEMO_POSTS: PostDoc[] = [
     sentiment: "negative",
     summary: "Billing duplicate on maintenance charges.",
     category: "billing",
+    postType: "personal_issue",
     status: "open",
     scrapedAt: "2026-12-26T07:00:00.000Z",
     pipelineStatus: "processed",
@@ -140,6 +146,7 @@ export const DEMO_POSTS: PostDoc[] = [
     sentiment: "neutral",
     summary: "Official page posted a park maintenance notice.",
     category: "announcement",
+    postType: "community",
     status: "addressed",
     scrapedAt: "2026-12-26T07:00:00.000Z",
     pipelineStatus: "processed",
@@ -163,6 +170,7 @@ export const DEMO_POSTS: PostDoc[] = [
     sentiment: "negative",
     summary: "Sewage overflow complaint in Precinct 11.",
     category: "sanitation",
+    postType: "personal_issue",
     status: "open",
     scrapedAt: "2026-12-26T07:00:00.000Z",
     pipelineStatus: "processed",
@@ -186,9 +194,58 @@ export const DEMO_POSTS: PostDoc[] = [
     sentiment: null,
     summary: "",
     category: "",
+    postType: null,
     status: "open",
     scrapedAt: "2026-12-26T07:00:00.000Z",
     pipelineStatus: "pending",
+    emailedAt: null,
+  },
+  {
+    _id: "demo-9",
+    postUrl: "https://facebook.com/demo/9",
+    postId: "demo-9",
+    sourceType: "search",
+    sourceName: 'Search: "malik riaz fraud"',
+    sourceUrl: "https://facebook.com/search",
+    authorName: "City Desk",
+    authorType: "page",
+    authorUrl: null,
+    text: "A civil court in Rawalpindi ordered Bahria Town to pay damages to the Bahria Foundation over trademark use of the name Bahria.",
+    postedAt: "2026-12-20T08:15:00.000Z",
+    likesCount: 41,
+    commentsCount: 12,
+    sharesCount: 9,
+    sentiment: "negative",
+    summary: "Court ordered Bahria Town to pay damages over use of the Bahria name.",
+    category: "Fraud / Legal",
+    postType: "news",
+    status: "open",
+    scrapedAt: "2026-12-26T07:00:00.000Z",
+    pipelineStatus: "processed",
+    emailedAt: null,
+  },
+  {
+    _id: "demo-10",
+    postUrl: "https://facebook.com/demo/10",
+    postId: "demo-10",
+    sourceType: "group",
+    sourceName: "Bahria Town Locals Karachi",
+    sourceUrl: "https://facebook.com/groups/demo",
+    authorName: "Imran Qureshi",
+    authorType: "person",
+    authorUrl: null,
+    text: "My plot file is still blocked after paying possession charges. Management has not replied for weeks.",
+    postedAt: "2026-11-12T09:00:00.000Z",
+    likesCount: 14,
+    commentsCount: 7,
+    sharesCount: 1,
+    sentiment: "negative",
+    summary: "Owner says a paid plot is still blocked with no management reply.",
+    category: "Complaint / Charges",
+    postType: "personal_issue",
+    status: "open",
+    scrapedAt: "2026-12-26T07:00:00.000Z",
+    pipelineStatus: "processed",
     emailedAt: null,
   },
 ];
@@ -218,12 +275,18 @@ export function buildDemoPostsResponse(filters: {
   source?: string;
   status?: "all" | Status;
   authorType?: "all" | AuthorType;
+  postType?: "all" | PostType;
+  from?: string;
+  to?: string;
   q?: string;
 }): PostsResponse {
   const sentiment = filters.sentiment ?? "all";
   const source = filters.source ?? "all";
   const status = filters.status ?? "all";
   const authorType = filters.authorType ?? "all";
+  const postType = filters.postType ?? "all";
+  const from = filters.from ? new Date(filters.from) : null;
+  const to = filters.to ? new Date(filters.to) : null;
   const q = (filters.q ?? "").toLowerCase();
 
   const posts = DEMO_POSTS.filter((p) => {
@@ -232,6 +295,8 @@ export function buildDemoPostsResponse(filters: {
     if (source !== "all" && p.sourceName !== source) return false;
     if (status !== "all" && p.status !== status) return false;
     if (authorType !== "all" && p.authorType !== authorType) return false;
+    if (postType !== "all" && p.postType !== postType) return false;
+    if (from && to && !isNaN(from.getTime()) && !isNaN(to.getTime()) && !inDateRange(p.postedAt, from, to)) return false;
     if (q && !(p.text + p.authorName + p.summary + p.sourceName).toLowerCase().includes(q)) return false;
     return true;
   });
@@ -260,6 +325,12 @@ export function buildDemoPostsResponse(filters: {
       person: DEMO_POSTS.filter((p) => p.authorType === "person").length,
       page: DEMO_POSTS.filter((p) => p.authorType === "page").length,
       unknown: DEMO_POSTS.filter((p) => p.authorType === "unknown").length,
+    },
+    postTypeCounts: {
+      personal_issue: DEMO_POSTS.filter((p) => p.postType === "personal_issue").length,
+      news: DEMO_POSTS.filter((p) => p.postType === "news").length,
+      listing: DEMO_POSTS.filter((p) => p.postType === "listing").length,
+      community: DEMO_POSTS.filter((p) => p.postType === "community").length,
     },
     lastSyncedAt: "2026-12-26T07:00:00.000Z",
     totalAll: DEMO_POSTS.length,

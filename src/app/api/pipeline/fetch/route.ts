@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
                 sentiment: null,
                 summary: null,
                 category: null,
+                postType: null,
                 status: "open",
                 pipelineStatus: "pending",
                 emailedAt: null,

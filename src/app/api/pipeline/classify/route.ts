@@ -69,6 +69,7 @@ export async function POST(req: NextRequest) {
               sentiment: c.sentiment,
               summary: c.summary,
               category: c.category,
+              postType: c.postType,
               authorType: preferAuthorType(scrapedType, c.authorType),
               pipelineStatus: "processed",
               processedAt: now,

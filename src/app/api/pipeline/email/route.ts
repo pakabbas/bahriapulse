@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { getDb } from "@/lib/mongodb";
+import { POST_TYPE_LABEL, resolvePostType } from "@/lib/post-type";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -87,12 +88,23 @@ export async function POST(req: NextRequest) {
       const when = fmtPKT(p.postedAt);
       const category = String(p.category ?? "");
       const summary = String(p.summary ?? "");
+      const postType = resolvePostType({
+        stored: p.postType,
+        sentiment: typeof p.sentiment === "string" ? p.sentiment : null,
+        category,
+        text: String(p.text ?? ""),
+        summary,
+        authorType: typeof p.authorType === "string" ? p.authorType : null,
+        pending: p.pipelineStatus === "pending" || !p.sentiment,
+      });
+      const postTypeLabel = postType ? POST_TYPE_LABEL[postType] : "";
       const url = String(p.postUrl ?? "");
       textLines.push(
         `${i + 1}. ${source}`,
         `   Author: ${author}`,
         `   Date: ${when}`,
         `   Category: ${category || "—"}`,
+        `   Post type: ${postTypeLabel || "—"}`,
         `   Summary: ${summary || "—"}`,
         `   Post: ${excerpt || "—"}`,
         `   Open: ${url}`,
@@ -102,7 +114,7 @@ export async function POST(req: NextRequest) {
         <div style="border:1px solid #fecaca;border-radius:12px;padding:16px;margin:0 0 14px;background:#fff;">
           <div style="font-size:12px;color:#64748b;margin-bottom:6px;">${escapeHtml(source)} · ${escapeHtml(when)}</div>
           <div style="font-size:15px;font-weight:700;color:#0f172a;margin-bottom:6px;">${escapeHtml(summary || "(no summary)")}</div>
-          <div style="font-size:13px;color:#334155;margin-bottom:8px;">By <strong>${escapeHtml(author)}</strong>${category ? " · " + escapeHtml(category) : ""}</div>
+          <div style="font-size:13px;color:#334155;margin-bottom:8px;">By <strong>${escapeHtml(author)}</strong>${category ? " · " + escapeHtml(category) : ""}${postTypeLabel ? " · " + escapeHtml(postTypeLabel) : ""}</div>
           <div style="font-size:13px;color:#475569;white-space:pre-line;margin-bottom:12px;">${escapeHtml(excerpt || "(no text)")}</div>
           <a href="${escapeHtml(url)}" style="display:inline-block;background:#dc2626;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600;padding:8px 12px;border-radius:8px;">Open Post on Facebook</a>
         </div>`);

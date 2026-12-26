@@ -348,7 +348,7 @@ export default function PipelinePage() {
             <div className="max-w-2xl">
               <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal">Step 2</div>
               <h2 className="font-display mt-1 text-2xl text-ink">Review mentions</h2>
-              <p className="mt-1 text-sm leading-6 text-muted">Reviews pending mentions, assigns sentiment, and marks them ready for the desk.</p>
+              <p className="mt-1 text-sm leading-6 text-muted">Reviews pending mentions, assigns sentiment and post type, and marks them ready for the desk.</p>
             </div>
             <button
               onClick={runClassify}
