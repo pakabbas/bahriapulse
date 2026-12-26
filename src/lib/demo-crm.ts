@@ -290,7 +290,7 @@ export const DEMO_CASES = [
     precinct: "P-10",
     priority: "High",
     status: "Open",
-    owner: "Ayesha R.",
+    owner: "Sidra",
     sla: "1h 12m",
     channel: "Facebook Group",
     notes: "Resident reports no water since 7am. Tanker requested. Facilities asked to confirm valve status.",
@@ -350,7 +350,7 @@ export const DEMO_CASES = [
     precinct: "P-6",
     priority: "Medium",
     status: "Resolved",
-    owner: "Ayesha R.",
+    owner: "Sidra",
     sla: "Met",
     channel: "Facebook Group",
     notes: "Sanitation resumed. Resident confirmed pickup in comments.",
@@ -434,7 +434,7 @@ export const DEMO_INBOX = [
     body: "CS-1833 is overdue. I need a facilities crew on site and a holding reply on the Facebook thread before Maghrib.",
   },
   {
-    from: "Ayesha R.",
+    from: "Sidra",
     subject: "Case CS-1822 ready to close",
     preview: "Resident confirmed garbage pickup resumed.",
     time: "1h",
@@ -470,7 +470,7 @@ export const DEMO_SOURCES = [
 ];
 
 export const DEMO_TEAM = [
-  { name: "Ayesha Rahman", role: "Case lead", load: 11, resolved: 28, status: "Online" },
+  { name: "Sidra", role: "Case lead", load: 11, resolved: 28, status: "Online" },
   { name: "Omar Siddiqui", role: "Precinct officer", load: 8, resolved: 19, status: "Online" },
   { name: "Sana Khalid", role: "Escalations", load: 6, resolved: 14, status: "In field" },
   { name: "Bilal Memon", role: "Social desk", load: 9, resolved: 22, status: "Away" },
@@ -478,7 +478,7 @@ export const DEMO_TEAM = [
 ];
 
 export const DEMO_ACTIVITY = [
-  { who: "Ayesha Rahman", action: "Assigned CS-1842 to precinct desk", time: "8 min ago" },
+  { who: "Sidra", action: "Assigned CS-1842 to precinct desk", time: "8 min ago" },
   { who: "Pipeline", action: "Fetched 18 new posts from 3 groups", time: "21 min ago" },
   { who: "Gemini", action: "Classified 15 pending mentions", time: "24 min ago" },
   { who: "Sana Khalid", action: "Escalated CS-1833 to facilities", time: "39 min ago" },

@@ -163,8 +163,8 @@ export default function Shell({ children }: { children: ReactNode }) {
                 <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500" />
               </Link>
               <div className="hidden items-center gap-2 rounded-full border border-[var(--bp-line)] bg-white py-1 pl-1 pr-3 sm:flex">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0c1614] text-xs font-bold text-white">AR</span>
-                <span className="text-xs font-semibold text-ink">Ayesha Rahman</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0c1614] text-xs font-bold text-white">SI</span>
+                <span className="text-xs font-semibold text-ink">Sidra</span>
               </div>
             </div>
           </div>
