@@ -200,8 +200,8 @@ export default function Dashboard() {
               Track resident chatter, surface complaints, and close the loop on posts that need a response.
             </p>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="rounded-2xl border border-[var(--bp-line)] bg-white/80 px-4 py-3 text-sm text-muted shadow-sm">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:flex-wrap">
+            <div className="min-w-0 rounded-2xl border border-[var(--bp-line)] bg-white/80 px-4 py-3 text-sm text-muted shadow-sm">
               {ready ? (
                 <>
                   <div>
@@ -287,9 +287,9 @@ export default function Dashboard() {
           })}
         </section>
 
-        <section className="bp-card sticky top-[4.6rem] z-20 mt-6 rounded-2xl p-3 sm:p-4">
+        <section className="bp-card sticky top-[4.6rem] z-20 mt-6 overflow-hidden rounded-2xl p-3 sm:p-4">
           <div className="flex flex-col gap-3">
-            <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+            <div className="-mx-1 flex flex-wrap gap-1 px-1 pb-1">
               {DATE_PRESETS.map((d) => (
                 <button
                   key={d.key}
@@ -316,7 +316,7 @@ export default function Dashboard() {
                 Custom range {dateRange.startYmd} to {dateRange.endYmd}
               </p>
             ) : null}
-            <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+            <div className="-mx-1 flex flex-wrap gap-1 px-1 pb-1">
               {SENTIMENTS.map((s) => (
                 <button
                   key={s.key}
@@ -337,11 +337,11 @@ export default function Dashboard() {
                 </button>
               ))}
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_minmax(14rem,1.3fr)_auto]">
+            <div className="flex flex-wrap gap-2">
               <select
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
-                className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
+                className="min-h-11 min-w-0 max-w-full flex-1 basis-[calc(50%-0.25rem)] rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink sm:basis-[calc(33.3%-0.35rem)] xl:basis-0 xl:max-w-[13rem]"
               >
                 <option value="all">All groups / sources</option>
                 {(data?.sources ?? []).map((s) => (
@@ -353,7 +353,7 @@ export default function Dashboard() {
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as "all" | Status)}
-                className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
+                className="min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink sm:basis-[calc(33.3%-0.35rem)] xl:basis-0"
               >
                 <option value="all">All statuses</option>
                 <option value="open">{ready ? `Open (${data.statusCounts.open})` : "Open"}</option>
@@ -362,17 +362,17 @@ export default function Dashboard() {
               <select
                 value={authorType}
                 onChange={(e) => setAuthorType(e.target.value as "all" | AuthorType)}
-                className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
+                className="min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink sm:basis-[calc(33.3%-0.35rem)] xl:basis-0"
               >
                 <option value="all">All authors</option>
                 <option value="person">{ready ? `People (${authorCounts.person})` : "People"}</option>
-                <option value="page">{ready ? `Facebook Pages (${authorCounts.page})` : "Facebook Pages"}</option>
-                <option value="unknown">{ready ? `Unknown author (${authorCounts.unknown})` : "Unknown author"}</option>
+                <option value="page">{ready ? `Pages (${authorCounts.page})` : "Pages"}</option>
+                <option value="unknown">{ready ? `Unknown (${authorCounts.unknown})` : "Unknown"}</option>
               </select>
               <select
                 value={postType}
                 onChange={(e) => setPostType(e.target.value as "all" | PostType)}
-                className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
+                className="min-h-11 min-w-0 flex-1 basis-[calc(50%-0.25rem)] rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink sm:basis-[calc(33.3%-0.35rem)] xl:basis-0"
               >
                 <option value="all">All post types</option>
                 {POST_TYPES.map((t) => (
@@ -381,7 +381,7 @@ export default function Dashboard() {
                   </option>
                 ))}
               </select>
-              <label className="relative block">
+              <label className="relative block min-w-0 flex-1 basis-full sm:basis-[calc(66.6%-0.25rem)] xl:basis-0 xl:min-w-[12rem]">
                 <span className="sr-only">Search posts</span>
                 <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" fill="none" aria-hidden>
                   <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.8" />
@@ -390,7 +390,7 @@ export default function Dashboard() {
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search posts, authors, summaries…"
+                  placeholder="Search posts, authors…"
                   className="min-h-11 w-full rounded-xl border border-[var(--bp-line)] bg-white py-2 pl-9 pr-3 text-sm text-ink placeholder:text-muted"
                 />
               </label>
@@ -406,9 +406,9 @@ export default function Dashboard() {
                     setCustomOpen(false);
                     setQ("");
                   }}
-                  className="min-h-11 rounded-xl px-3 text-sm font-semibold text-teal hover:bg-[#eef3f0]"
+                  className="min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold text-teal hover:bg-[#eef3f0]"
                 >
-                  Clear filters
+                  Clear
                 </button>
               )}
             </div>
@@ -480,7 +480,7 @@ export default function Dashboard() {
                 }
               >
                 <span className={"absolute inset-y-0 left-0 w-1.5 " + STRIPE[tone]} />
-                <div className="flex flex-wrap items-center gap-2 pl-2 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 pl-2 text-xs sm:gap-2">
                   {pending || !p.sentiment ? (
                     <span className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 ring-1 ring-amber-200">Pending</span>
                   ) : (
@@ -489,13 +489,13 @@ export default function Dashboard() {
                   {p.sentiment === "negative" && p.emailedAt ? (
                     <span className="rounded-full bg-sky-50 px-2.5 py-1 font-medium text-sky-700 ring-1 ring-sky-100">Emailed</span>
                   ) : null}
-                  {p.category && <span className="rounded-full bg-[#eef6f4] px-2.5 py-1 font-medium text-teal ring-1 ring-[#d5e8e4]">{p.category}</span>}
+                  {p.category && <span className="truncate rounded-full bg-[#eef6f4] px-2.5 py-1 font-medium text-teal ring-1 ring-[#d5e8e4]">{p.category}</span>}
                   {p.postType ? (
                     <span className="rounded-full bg-violet-50 px-2.5 py-1 font-medium text-violet-800 ring-1 ring-violet-100">
                       {POST_TYPE_LABEL[p.postType]}
                     </span>
                   ) : null}
-                  <span className="rounded-full bg-[#eef3f0] px-2.5 py-1 font-medium text-muted">
+                  <span className="max-w-full truncate rounded-full bg-[#eef3f0] px-2.5 py-1 font-medium text-muted">
                     {p.sourceType === "search" ? "Search" : "Group"} · {p.sourceName}
                   </span>
                   <span
