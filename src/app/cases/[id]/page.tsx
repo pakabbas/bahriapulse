@@ -27,7 +27,7 @@ export default async function CaseDetailPage({ params }: { params: Promise<{ id:
           <h2 className="font-display mt-4 text-2xl text-ink">Case notes</h2>
           <p className="mt-3 text-[15px] leading-7 text-ink">{item.notes}</p>
           <div className="mt-6 rounded-2xl border border-[var(--bp-line)] bg-[#f7faf8] p-4 text-sm text-muted">
-            Demo timeline: mention captured → AI classified as complaint → case opened → owner {item.owner}. Live Facebook threads stay on Mentions.
+            Timeline: mention captured → reviewed as a complaint → case opened → owner {item.owner}.
           </div>
         </section>
         <aside className="bp-card rounded-2xl p-5">

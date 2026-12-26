@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   const smtpUser = process.env.SMTP_USER;
   const smtpPass = process.env.SMTP_PASS;
   if (!smtpUser || !smtpPass) {
-    return NextResponse.json({ error: "SMTP is not configured (SMTP_USER / SMTP_PASS)" }, { status: 500 });
+    return NextResponse.json({ error: "Email alerts are not available right now" }, { status: 500 });
   }
 
   const body = await req.json().catch(() => ({}));
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
 
     const posts = await col.find(filter).sort({ postedAt: -1 }).limit(200).toArray();
     if (posts.length === 0) {
-      return NextResponse.json({ ok: true, sentCount: 0, to: recipients, messageId: null, message: "No negative posts ready to email." });
+      return NextResponse.json({ ok: true, sentCount: 0, to: recipients, message: "No complaints ready to email." });
     }
 
     const subject = `BahriaPulse: ${posts.length} negative post${posts.length === 1 ? "" : "s"} about Bahria Town`;
@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
       auth: { user: smtpUser, pass: smtpPass },
     });
 
-    const info = await transporter.sendMail({
+    await transporter.sendMail({
       from: `"BahriaPulse" <${smtpUser}>`,
       to: recipients.join(", "),
       subject,
@@ -144,10 +144,9 @@ export async function POST(req: NextRequest) {
       ok: true,
       sentCount: posts.length,
       to: recipients,
-      messageId: info.messageId ?? null,
     });
   } catch (err) {
     console.error("POST /api/pipeline/email failed", err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Email failed" }, { status: 500 });
+    return NextResponse.json({ error: "Could not send the alert email" }, { status: 500 });
   }
 }

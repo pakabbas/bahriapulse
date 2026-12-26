@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     if (!cls.ok) {
       const remainingPending = await col.countDocuments(pendingFilter);
       return NextResponse.json(
-        { error: "AI classification failed: " + (cls.error || "unknown"), processedCount: 0, remainingPending },
+        { error: "Could not review pending mentions", processedCount: 0, remainingPending },
         { status: 502 }
       );
     }
@@ -84,10 +84,9 @@ export async function POST(req: NextRequest) {
       processedCount: res.modifiedCount,
       remainingPending,
       breakdown,
-      model: cls.model ?? null,
     });
   } catch (err) {
     console.error("POST /api/pipeline/classify failed", err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Classify failed" }, { status: 500 });
+    return NextResponse.json({ error: "Could not review pending mentions" }, { status: 500 });
   }
 }

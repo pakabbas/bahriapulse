@@ -16,7 +16,7 @@ export default function SettingsPage() {
   return (
     <div className="px-4 py-6 sm:px-6">
       <PageHeader eyebrow="Admin" title="Settings" description="Workspace preferences for listening, routing, and client reporting." />
-      <div className="mt-5"><DemoBanner>Demo settings for the pitch. Live API keys stay in environment variables.</DemoBanner></div>
+      <div className="mt-5"><DemoBanner>Workspace settings for this preview.</DemoBanner></div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <section className="bp-card rounded-2xl p-5">
           <h2 className="font-display text-2xl text-ink">Workspace</h2>

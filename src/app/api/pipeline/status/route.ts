@@ -4,14 +4,6 @@ import { PIPELINE_SOURCES } from "@/lib/sources";
 
 export const dynamic = "force-dynamic";
 
-function maskEmail(email: string | undefined) {
-  if (!email) return null;
-  const [local, domain] = email.split("@");
-  if (!domain) return "***";
-  const shown = local.slice(0, 2);
-  return shown + "***@" + domain;
-}
-
 export async function GET() {
   try {
     const db = await getDb();
@@ -29,8 +21,7 @@ export async function GET() {
       col.countDocuments({ sentiment: "negative", emailedAt: { $ne: null, $exists: true } }),
     ]);
 
-    const smtpUser = process.env.SMTP_USER;
-    const smtpConfigured = !!(smtpUser && process.env.SMTP_PASS);
+    const emailAvailable = !!(process.env.SMTP_USER && process.env.SMTP_PASS);
 
     return NextResponse.json({
       total,
@@ -38,10 +29,8 @@ export async function GET() {
       processed,
       negativeUnsent,
       negativeSent,
-      sources: PIPELINE_SOURCES,
-      smtpConfigured,
-      smtpUserMasked: maskEmail(smtpUser),
-      smtpUser: smtpUser ?? null,
+      sources: PIPELINE_SOURCES.map((s) => ({ index: s.index, type: s.type, name: s.name })),
+      emailAvailable,
     });
   } catch (err) {
     console.error("GET /api/pipeline/status failed", err instanceof Error ? err.message : err);

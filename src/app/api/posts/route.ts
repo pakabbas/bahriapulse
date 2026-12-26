@@ -80,7 +80,6 @@ export async function GET(req: NextRequest) {
       postId: d.postId ?? "",
       sourceType: d.sourceType,
       sourceName: d.sourceName,
-      sourceUrl: d.sourceUrl,
       authorName: d.authorName,
       authorType: authorTypeOf(d),
       authorUrl: typeof d.authorUrl === "string" ? d.authorUrl : null,
@@ -95,7 +94,6 @@ export async function GET(req: NextRequest) {
       status: d.status ?? "open",
       pipelineStatus: d.pipelineStatus === "pending" ? "pending" : "processed",
       emailedAt: d.emailedAt ? new Date(d.emailedAt).toISOString() : null,
-      scrapedAt: d.scrapedAt ? new Date(d.scrapedAt).toISOString() : null,
     }));
 
     return NextResponse.json({

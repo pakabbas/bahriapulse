@@ -72,7 +72,7 @@ function normalize(it: Raw, src: string, scrapedAt: Date): Norm | null {
 }
 
 export async function POST() {
-  if (!process.env.APIFY_API_TOKEN) return NextResponse.json({ error: "APIFY_API_TOKEN is not set" }, { status: 500 });
+  if (!process.env.APIFY_API_TOKEN) return NextResponse.json({ error: "Could not sync mentions right now" }, { status: 500 });
   const started = Date.now();
   try {
     // One run per group so the 5-post limit applies to each group; each run is capped at $0.05.
@@ -166,6 +166,6 @@ export async function POST() {
     });
   } catch (err) {
     console.error("POST /api/sync failed", err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Sync failed" }, { status: 500 });
+    return NextResponse.json({ error: "Could not sync mentions right now" }, { status: 500 });
   }
 }

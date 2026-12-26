@@ -8,13 +8,13 @@ export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
   if (!process.env.APIFY_API_TOKEN) {
-    return NextResponse.json({ error: "APIFY_API_TOKEN is not set" }, { status: 500 });
+    return NextResponse.json({ error: "Could not collect new mentions right now" }, { status: 500 });
   }
   const body = await req.json().catch(() => ({}));
   const sourceIndex = Number(body?.sourceIndex);
   let limit = Number(body?.limit ?? 10);
   if (!Number.isInteger(sourceIndex) || sourceIndex < 0 || sourceIndex >= PIPELINE_SOURCES.length) {
-    return NextResponse.json({ error: "sourceIndex must be 0.." + (PIPELINE_SOURCES.length - 1) }, { status: 400 });
+    return NextResponse.json({ error: "Unknown source" }, { status: 400 });
   }
   if (!Number.isFinite(limit)) limit = 10;
   limit = Math.min(50, Math.max(1, Math.round(limit)));
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     const { status, posts } = await scrapeSource(source, limit);
     if (status !== "SUCCEEDED" && posts.length === 0) {
       return NextResponse.json(
-        { error: "Apify run for " + source.name + " ended with status " + status, sourceIndex, sourceName: source.name, status },
+        { error: "Could not collect mentions from " + source.name, sourceIndex, sourceName: source.name },
         { status: 502 }
       );
     }
@@ -82,7 +82,6 @@ export async function POST(req: NextRequest) {
       sourceIndex,
       sourceName: source.name,
       sourceType: source.type,
-      runStatus: status,
       fetched: posts.length,
       newPending: inserted,
       duplicatesSkipped,
@@ -91,7 +90,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("POST /api/pipeline/fetch failed", err instanceof Error ? err.message : err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Fetch failed", sourceIndex, sourceName: source.name },
+      { error: "Could not collect mentions from " + source.name, sourceIndex, sourceName: source.name },
       { status: 500 }
     );
   }

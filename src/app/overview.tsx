@@ -37,7 +37,7 @@ export default function Overview() {
         {[
           { label: "Stored mentions", value: live?.totalAll ?? DEMO_MENTION_FALLBACK.totalAll, note: live ? "Live listening store" : "Demo snapshot" },
           { label: "Negative mentions", value: live?.counts.negative ?? DEMO_MENTION_FALLBACK.negative, note: live ? "Need a response" : "Demo snapshot" },
-          { label: "Pending AI", value: live?.counts.pending ?? DEMO_MENTION_FALLBACK.pending, note: live ? "Pipeline queue" : "Demo snapshot" },
+          { label: "Pending review", value: live?.counts.pending ?? DEMO_MENTION_FALLBACK.pending, note: live ? "Pipeline queue" : "Demo snapshot" },
           { label: "Open resident cases", value: DEMO_CASES.filter((c) => c.status !== "Resolved").length, note: "Demo CRM" },
         ].map((k) => (
           <div key={k.label} className="bp-card rounded-2xl p-4">

@@ -8,7 +8,6 @@ interface Source {
   index: number;
   type: "group" | "search";
   name: string;
-  url: string;
 }
 
 interface StatusResp {
@@ -18,9 +17,7 @@ interface StatusResp {
   negativeUnsent: number;
   negativeSent: number;
   sources: Source[];
-  smtpConfigured: boolean;
-  smtpUserMasked: string | null;
-  smtpUser: string | null;
+  emailAvailable: boolean;
 }
 
 type RowState = "idle" | "running" | "done" | "error";
@@ -64,7 +61,6 @@ export default function PipelinePage() {
       setStatus(j as StatusResp);
       setStatusErr(null);
       setDemoMode(false);
-      setTo((prev) => prev || j.smtpUser || "");
       setRows((prev) => (prev.length ? prev : (j.sources as Source[]).map(() => ({ state: "idle" as RowState, detail: "Waiting" }))));
     } catch {
       setStatus(DEMO_PIPELINE_STATUS);
@@ -83,7 +79,7 @@ export default function PipelinePage() {
   async function runFetch() {
     if (!sources.length) return;
     if (demoMode) {
-      setFetchMsg("Demo mode: live Facebook fetch needs MongoDB and Apify credentials.");
+      setFetchMsg("Preview mode: live collection is unavailable in this workspace.");
       return;
     }
     setFetching(true);
@@ -95,7 +91,7 @@ export default function PipelinePage() {
     let dupTotal = 0;
     let failed = 0;
     for (let i = 0; i < sources.length; i++) {
-      setRows((prev) => prev.map((r, idx) => (idx === i ? { state: "running", detail: "Fetching from Facebook…" } : r)));
+      setRows((prev) => prev.map((r, idx) => (idx === i ? { state: "running", detail: "Collecting mentions…" } : r)));
       try {
         const res = await fetch("/api/pipeline/fetch", {
           method: "POST",
@@ -116,7 +112,7 @@ export default function PipelinePage() {
         );
       } catch (e) {
         failed++;
-        setRows((prev) => prev.map((r, idx) => (idx === i ? { state: "error", detail: e instanceof Error ? e.message : "Failed" } : r)));
+        setRows((prev) => prev.map((r, idx) => (idx === i ? { state: "error", detail: e instanceof Error ? e.message : "Could not collect this source" } : r)));
       }
       setFetchDone(i + 1);
       await loadStatus();
@@ -131,7 +127,7 @@ export default function PipelinePage() {
 
   async function runClassify() {
     if (demoMode) {
-      setClassifyMsg("Demo mode: live Gemini classification needs MongoDB and a Gemini API key.");
+      setClassifyMsg("Preview mode: live review is unavailable in this workspace.");
       return;
     }
     setClassifying(true);
@@ -142,7 +138,7 @@ export default function PipelinePage() {
     setClassifyTotal(startPending);
     setClassifyDone(0);
     if (startPending === 0) {
-      setClassifyMsg("Nothing pending. Run Step 1 first if you want new posts.");
+      setClassifyMsg("Nothing waiting. Collect new mentions first if needed.");
       setClassifying(false);
       return;
     }
@@ -164,12 +160,12 @@ export default function PipelinePage() {
         setTally({ ...sums });
         setClassifyLog((log) => [
           ...log,
-          `Batch: ${n} classified (${j.breakdown?.negative ?? 0} negative, ${j.breakdown?.positive ?? 0} positive, ${j.breakdown?.neutral ?? 0} neutral, ${j.breakdown?.irrelevant ?? 0} irrelevant). ${j.remainingPending} still pending.`,
+          `Reviewed ${n} (${j.breakdown?.negative ?? 0} negative, ${j.breakdown?.positive ?? 0} positive, ${j.breakdown?.neutral ?? 0} neutral, ${j.breakdown?.irrelevant ?? 0} irrelevant). ${j.remainingPending} still waiting.`,
         ]);
         await loadStatus();
         if ((j.remainingPending ?? 0) === 0 || n === 0) break;
       }
-      setClassifyMsg(`Step 2 finished: ${done} post${done === 1 ? "" : "s"} classified and marked Processed.`);
+      setClassifyMsg(`Step 2 finished: ${done} mention${done === 1 ? "" : "s"} reviewed.`);
     } catch (e) {
       setClassifyMsg("Step 2 stopped: " + (e instanceof Error ? e.message : "unknown error"));
     } finally {
@@ -181,7 +177,7 @@ export default function PipelinePage() {
   async function runEmail() {
     if (demoMode) {
       setEmailErr(true);
-      setEmailMsg("Demo mode: live email needs SMTP credentials.");
+      setEmailMsg("Preview mode: email alerts are unavailable in this workspace.");
       return;
     }
     setEmailing(true);
@@ -210,8 +206,8 @@ export default function PipelinePage() {
   const classifyPct = classifyTotal ? Math.min(100, Math.round((classifyDone / classifyTotal) * 100)) : 0;
 
   const cards = [
-    { label: "Pending", value: status?.pending, hint: "Need classification", tone: "text-amber-800" },
-    { label: "Processed", value: status?.processed, hint: "Ready on dashboard", tone: "text-teal" },
+    { label: "Waiting", value: status?.pending, hint: "Need review", tone: "text-amber-800" },
+    { label: "Reviewed", value: status?.processed, hint: "Ready on Mentions", tone: "text-teal" },
     { label: "Ready to email", value: status?.negativeUnsent, hint: "Negative and unsent", tone: "text-rose-700" },
     { label: "Already emailed", value: status?.negativeSent, hint: "Alerts delivered", tone: "text-emerald-700" },
   ];
@@ -229,10 +225,10 @@ export default function PipelinePage() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-teal">Operations</p>
           <h1 className="font-display mt-1 text-3xl tracking-tight text-ink sm:text-4xl">Pipeline</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-[15px]">
-            Fetch Facebook posts, classify them with AI, then email the negative ones to the team.
+            Collect new mentions, review them, and notify the team about complaints.
           </p>
           <ol className="mt-5 grid gap-2 sm:grid-cols-3">
-            {["Fetch", "Classify", "Email"].map((label, i) => (
+            {["Collect", "Review", "Notify"].map((label, i) => (
               <li key={label} className="bp-card flex items-center gap-3 rounded-2xl px-4 py-3">
                 <span
                   className={
@@ -261,7 +257,7 @@ export default function PipelinePage() {
       <main className="px-4 py-6 sm:px-6">
         {demoMode ? (
           <div className="mb-4">
-            <DemoBanner>Demo pipeline for the client walkthrough. Live fetch, classify, and email need environment credentials.</DemoBanner>
+            <DemoBanner>Preview workspace.</DemoBanner>
           </div>
         ) : null}
         {statusErr && <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{statusErr}</div>}
@@ -280,9 +276,9 @@ export default function PipelinePage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl">
               <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal">Step 1</div>
-              <h2 className="font-display mt-1 text-2xl text-ink">Fetch from Facebook</h2>
+              <h2 className="font-display mt-1 text-2xl text-ink">Collect mentions</h2>
               <p className="mt-1 text-sm leading-6 text-muted">
-                Pulls the 3 groups and 3 searches and saves new posts as Pending. Search results keep Facebook’s person/Page author type when it is available. Existing posts stay unchanged.
+                Pulls the latest posts from monitored groups and searches. Existing mentions stay unchanged.
               </p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -306,7 +302,7 @@ export default function PipelinePage() {
                 disabled={fetching || classifying || !sources.length}
                 className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0f5c56] px-4 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,92,86,0.25)] transition hover:bg-[#0c4b46] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {fetching ? "Fetching…" : "Run Step 1"}
+                {fetching ? "Collecting…" : "Run Step 1"}
               </button>
             </div>
           </div>
@@ -351,20 +347,20 @@ export default function PipelinePage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="max-w-2xl">
               <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal">Step 2</div>
-              <h2 className="font-display mt-1 text-2xl text-ink">Enrich and classify</h2>
-              <p className="mt-1 text-sm leading-6 text-muted">Classifies pending posts with Gemini, records whether the author is a person or a Facebook Page, and marks them Processed.</p>
+              <h2 className="font-display mt-1 text-2xl text-ink">Review mentions</h2>
+              <p className="mt-1 text-sm leading-6 text-muted">Reviews pending mentions, assigns sentiment, and marks them ready for the desk.</p>
             </div>
             <button
               onClick={runClassify}
               disabled={classifying || fetching}
               className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0c1614] px-4 text-sm font-semibold text-white transition hover:bg-[#17302b] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {classifying ? "Classifying…" : "Run Step 2"}
+              {classifying ? "Reviewing…" : "Run Step 2"}
             </button>
           </div>
           <div className="mt-5">
             <div className="mb-1.5 flex justify-between text-xs text-muted">
-              <span>Classified</span>
+              <span>Reviewed</span>
               <span>
                 {classifyDone} / {classifyTotal || status?.pending || 0}
               </span>
@@ -394,8 +390,8 @@ export default function PipelinePage() {
             <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-700">Step 3</div>
             <h2 className="font-display mt-1 text-2xl text-ink">Send negative posts</h2>
             <p className="mt-1 text-sm leading-6 text-muted">
-              Sends processed negative posts that have not been emailed yet, via {status?.smtpUserMasked ?? "the configured Gmail"} SMTP.
-              {status && !status.smtpConfigured ? " SMTP is not configured." : ""}
+              Sends reviewed complaints that have not been emailed yet.
+              {status && !status.emailAvailable ? " Email alerts are currently unavailable." : ""}
             </p>
           </div>
           <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto_auto] lg:items-end">
@@ -414,7 +410,7 @@ export default function PipelinePage() {
             </label>
             <button
               onClick={runEmail}
-              disabled={emailing || !status?.smtpConfigured}
+              disabled={emailing || !status?.emailAvailable}
               className="inline-flex min-h-11 items-center justify-center rounded-xl bg-rose-700 px-4 text-sm font-semibold text-white transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {emailing ? "Sending…" : "Run Step 3"}

@@ -200,7 +200,7 @@ export default function Dashboard() {
       <main className="px-4 py-6 sm:px-6">
         {demoMode ? (
           <div className="mb-5">
-            <DemoBanner>Demo mentions for the client walkthrough. Connect MongoDB to load the live Facebook feed.</DemoBanner>
+            <DemoBanner>Preview mentions for this workspace. The live feed is currently unavailable.</DemoBanner>
           </div>
         ) : null}
         {counts.pending > 0 && (
@@ -209,9 +209,9 @@ export default function Dashboard() {
             className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-sm"
           >
             <span>
-              <span className="font-semibold">{counts.pending}</span> post{counts.pending === 1 ? "" : "s"} waiting for AI classification.
+              <span className="font-semibold">{counts.pending}</span> post{counts.pending === 1 ? "" : "s"} waiting for review.
             </span>
-            <span className="font-semibold">Classify now →</span>
+            <span className="font-semibold">Review now →</span>
           </Link>
         )}
 
@@ -239,7 +239,7 @@ export default function Dashboard() {
                   <div className={"h-full rounded-full " + tone.bar} style={{ width: share + "%" }} />
                 </div>
                 <div className={"mt-2 text-[11px] " + (k.key === "total" ? "text-white/60" : "text-muted")}>
-                  {!data ? "Waiting for feed" : k.key === "total" ? "Across all sources" : share + "% of classified"}
+                  {!data ? "Waiting for feed" : k.key === "total" ? "Across all sources" : share + "% of reviewed"}
                 </div>
               </button>
             );
@@ -361,7 +361,7 @@ export default function Dashboard() {
             <div className="bp-card rounded-2xl border-dashed px-6 py-14 text-center">
               <div className="font-display text-2xl text-ink">No posts in this view</div>
               <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-                Try another sentiment, source, or search. New Facebook posts arrive from the Pipeline.
+                Try another sentiment, source, or search. New mentions arrive from Pipeline.
               </p>
               <Link href="/pipeline" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#0f5c56] px-4 text-sm font-semibold text-white">
                 Go to Pipeline
@@ -421,7 +421,7 @@ export default function Dashboard() {
                 </div>
 
                 <p className="mt-3 pl-2 text-[15px] font-semibold leading-6 text-ink">
-                  {pending ? "Awaiting AI classification" : p.summary}
+                  {pending ? "Awaiting review" : p.summary}
                 </p>
                 <p className="mt-1.5 whitespace-pre-line pl-2 text-sm leading-6 text-muted">
                   {text}

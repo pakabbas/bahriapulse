@@ -46,7 +46,7 @@ export default function InboxPage() {
           <p className="mt-2 text-sm text-muted">From {item.from} · {item.time} ago</p>
           <p className="mt-5 text-[15px] leading-7 text-ink">{item.body}</p>
           <p className="mt-4 text-sm leading-6 text-muted">
-            Demo thread body for the pitch. In the live product this pane would show the Facebook post, case history, and reply macros.
+            Open the related mention or create a case from this thread.
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             <button className="min-h-11 rounded-xl bg-[#0f5c56] px-4 text-sm font-semibold text-white">Create case</button>

@@ -207,9 +207,7 @@ export const DEMO_PIPELINE_STATUS = {
     { index: 4, type: "search" as const, name: 'Search: "Request to bahria Management"', url: "https://facebook.com/search" },
     { index: 5, type: "search" as const, name: 'Search: "Bharia management se guzarish"', url: "https://facebook.com/search" },
   ],
-  smtpConfigured: false,
-  smtpUserMasked: null,
-  smtpUser: null,
+  emailAvailable: false,
 };
 
 export function buildDemoPostsResponse(filters: {
@@ -456,7 +454,7 @@ export const DEMO_INBOX = [
 export const DEMO_ALERTS = [
   { title: "Spike in water complaints", detail: "14 negative posts in 3 hours from Precinct 10 and 11.", severity: "Critical", time: "18 min ago" },
   { title: "SLA breach risk", detail: "7 open cases will miss first-response SLA within the hour.", severity: "High", time: "32 min ago" },
-  { title: "Pipeline pending classification", detail: "New Facebook posts are waiting in the AI queue.", severity: "Medium", time: "1 hr ago" },
+  { title: "Mentions waiting for review", detail: "New Facebook posts are waiting in the review queue.", severity: "Medium", time: "1 hr ago" },
   { title: "Page vs person mix shift", detail: "More Facebook Pages posting sales ads in resident groups.", severity: "Low", time: "3 hr ago" },
 ];
 
@@ -480,14 +478,14 @@ export const DEMO_TEAM = [
 export const DEMO_ACTIVITY = [
   { who: "Sidra", action: "Assigned CS-1842 to precinct desk", time: "8 min ago" },
   { who: "Pipeline", action: "Fetched 18 new posts from 3 groups", time: "21 min ago" },
-  { who: "Gemini", action: "Classified 15 pending mentions", time: "24 min ago" },
+  { who: "Review desk", action: "Reviewed 15 pending mentions", time: "24 min ago" },
   { who: "Sana Khalid", action: "Escalated CS-1833 to facilities", time: "39 min ago" },
   { who: "System", action: "Emailed 6 negative posts to social team", time: "1 hr ago" },
   { who: "Omar Siddiqui", action: "Marked CS-1816 resolved", time: "2 hr ago" },
 ];
 
 export const DEMO_REPORTS = [
-  { label: "Complaint share", value: "31%", note: "of classified mentions" },
+  { label: "Complaint share", value: "31%", note: "of reviewed mentions" },
   { label: "Top precinct", value: "P-10", note: "water + lighting" },
   { label: "Page-authored posts", value: "21%", note: "ads and official pages" },
   { label: "Resident-authored", value: "74%", note: "people raising issues" },

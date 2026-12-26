@@ -9,7 +9,7 @@ export interface PostDoc {
   postId: string;
   sourceType: "group" | "search";
   sourceName: string;
-  sourceUrl: string;
+  sourceUrl?: string;
   authorName: string;
   authorType: AuthorType;
   authorUrl: string | null;
@@ -22,7 +22,7 @@ export interface PostDoc {
   summary: string;
   category: string;
   status: Status;
-  scrapedAt: string;
+  scrapedAt?: string;
   pipelineStatus: PipelineStatus;
   emailedAt: string | null;
 }
