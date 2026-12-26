@@ -84,34 +84,32 @@ function applyResult(
 
 export async function classifyPosts(posts: ClassifyInput[]): Promise<Classification[]> {
   if (posts.length === 0) return [];
-  const keys = [process.env.GEMINI_FREE_API_KEY, process.env.GEMINI_API_KEY].filter((k): k is string => !!k);
+  const key = process.env.GEMINI_FREE_API_KEY;
   const out: Classification[] = posts.map(fallback);
-  if (keys.length === 0) return out;
+  if (!key) return out;
   const input = encodePosts(posts);
-  for (const key of keys) {
-    for (const model of MODELS) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: PROMPT + input }] }],
-            generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
-          }),
-        });
-        if (!res.ok) continue;
-        const d = await res.json();
-        const txt: string = (d.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
-        const arr = JSON.parse(txt) as { i: number; sentiment: string; summary: string; category: string; authorType?: string; postType?: string }[];
-        for (const o of arr) {
-          if (typeof o.i === "number" && o.i >= 0 && o.i < out.length && VALID.has(o.sentiment)) {
-            out[o.i] = applyResult(out[o.i], o, posts[o.i]);
-          }
+  for (const model of MODELS) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: PROMPT + input }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
+        }),
+      });
+      if (!res.ok) continue;
+      const d = await res.json();
+      const txt: string = (d.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+      const arr = JSON.parse(txt) as { i: number; sentiment: string; summary: string; category: string; authorType?: string; postType?: string }[];
+      for (const o of arr) {
+        if (typeof o.i === "number" && o.i >= 0 && o.i < out.length && VALID.has(o.sentiment)) {
+          out[o.i] = applyResult(out[o.i], o, posts[o.i]);
         }
-        return out;
-      } catch {
-        // try next model
       }
+      return out;
+    } catch {
+      // try next model
     }
   }
   return out;
@@ -121,48 +119,46 @@ export async function classifyPostsStrict(
   posts: ClassifyInput[]
 ): Promise<{ ok: boolean; results: Classification[]; model?: string; error?: string }> {
   if (posts.length === 0) return { ok: true, results: [] };
-  const keys = [process.env.GEMINI_FREE_API_KEY, process.env.GEMINI_API_KEY].filter((k): k is string => !!k);
-  if (keys.length === 0) return { ok: false, results: [], error: "No Gemini API key is configured" };
+  const key = process.env.GEMINI_FREE_API_KEY;
+  if (!key) return { ok: false, results: [], error: "Classification is temporarily unavailable — please try again later" };
   const input = encodePosts(posts);
-  let lastError = "Gemini classification failed";
-  for (const key of keys) {
-    for (const model of MODELS) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: PROMPT + input }] }],
-            generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
-          }),
-        });
-        if (!res.ok) {
-          lastError = model + " HTTP " + res.status;
-          continue;
-        }
-        const d = await res.json();
-        const txt: string = (d.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
-        const arr = JSON.parse(txt) as { i: number; sentiment: string; summary: string; category: string; authorType?: string; postType?: string }[];
-        if (!Array.isArray(arr)) {
-          lastError = model + " returned unexpected JSON";
-          continue;
-        }
-        const results: Classification[] = posts.map((p) => fallback({ text: p.text || "", authorType: p.authorType }));
-        let matched = 0;
-        for (const o of arr) {
-          if (typeof o.i === "number" && o.i >= 0 && o.i < results.length && VALID.has(o.sentiment)) {
-            results[o.i] = applyResult(results[o.i], o, posts[o.i]);
-            matched++;
-          }
-        }
-        if (matched === 0) {
-          lastError = model + " returned no usable classifications";
-          continue;
-        }
-        return { ok: true, results, model };
-      } catch (e) {
-        lastError = e instanceof Error ? e.message : "Gemini error";
+  let lastError = "Classification is temporarily unavailable — please try again later";
+  for (const model of MODELS) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: PROMPT + input }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
+        }),
+      });
+      if (!res.ok) {
+        lastError = "Classification is temporarily unavailable — please try again later";
+        continue;
       }
+      const d = await res.json();
+      const txt: string = (d.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+      const arr = JSON.parse(txt) as { i: number; sentiment: string; summary: string; category: string; authorType?: string; postType?: string }[];
+      if (!Array.isArray(arr)) {
+        lastError = "Classification is temporarily unavailable — please try again later";
+        continue;
+      }
+      const results: Classification[] = posts.map((p) => fallback({ text: p.text || "", authorType: p.authorType }));
+      let matched = 0;
+      for (const o of arr) {
+        if (typeof o.i === "number" && o.i >= 0 && o.i < results.length && VALID.has(o.sentiment)) {
+          results[o.i] = applyResult(results[o.i], o, posts[o.i]);
+          matched++;
+        }
+      }
+      if (matched === 0) {
+        lastError = "Classification is temporarily unavailable — please try again later";
+        continue;
+      }
+      return { ok: true, results, model };
+    } catch {
+      lastError = "Classification is temporarily unavailable — please try again later";
     }
   }
   return { ok: false, results: [], error: lastError };

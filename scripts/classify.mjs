@@ -1,6 +1,7 @@
 import fs from "fs";
 const posts = JSON.parse(fs.readFileSync("/workspace/bahriapulse/data/normalized.json", "utf8"));
-const key = process.env.GEMINI_FREE_API_KEY || process.env.GEMINI_API_KEY;
+const key = process.env.GEMINI_FREE_API_KEY;
+if (!key) { console.error("GEMINI_FREE_API_KEY not set"); process.exit(1); }
 const model = process.argv[2] || "gemini-2.5-flash";
 const prompt = `You are a social listening analyst for Bahria Town Pvt Ltd (the real-estate developer behind Bahria Town Karachi, Lahore, Islamabad/Rawalpindi). Classify Facebook posts. Posts may be in English, Urdu script, or Roman Urdu.
 
