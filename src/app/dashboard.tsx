@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import Nav from "./nav";
-import type { PostDoc, PostsResponse, Sentiment, Status } from "@/lib/types";
+import type { AuthorType, PostDoc, PostsResponse, Sentiment, Status } from "@/lib/types";
+import { buildDemoPostsResponse } from "@/lib/demo-crm";
+import { DemoBanner } from "./ui";
 
 const SENTIMENTS: { key: Sentiment | "all" | "pending"; label: string }[] = [
   { key: "all", label: "All" },
@@ -15,26 +16,26 @@ const SENTIMENTS: { key: Sentiment | "all" | "pending"; label: string }[] = [
 ];
 
 const BADGE: Record<Sentiment, string> = {
-  negative: "bg-red-100 text-red-700 ring-red-200",
-  positive: "bg-emerald-100 text-emerald-700 ring-emerald-200",
-  neutral: "bg-slate-100 text-slate-700 ring-slate-200",
-  irrelevant: "bg-zinc-100 text-zinc-500 ring-zinc-200",
+  negative: "bg-rose-50 text-rose-700 ring-rose-200",
+  positive: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  neutral: "bg-slate-50 text-slate-700 ring-slate-200",
+  irrelevant: "bg-zinc-50 text-zinc-500 ring-zinc-200",
 };
 
-const CARD: Record<Sentiment | "total", string> = {
-  total: "border-sky-200 bg-white",
-  negative: "border-red-200 bg-red-50",
-  positive: "border-emerald-200 bg-emerald-50",
-  neutral: "border-slate-200 bg-slate-50",
-  irrelevant: "border-zinc-200 bg-zinc-50",
+const STRIPE: Record<Sentiment | "pending", string> = {
+  negative: "bg-rose-500",
+  positive: "bg-emerald-500",
+  neutral: "bg-slate-400",
+  irrelevant: "bg-zinc-300",
+  pending: "bg-amber-400",
 };
 
-const NUM: Record<Sentiment | "total", string> = {
-  total: "text-sky-700",
-  negative: "text-red-600",
-  positive: "text-emerald-600",
-  neutral: "text-slate-600",
-  irrelevant: "text-zinc-400",
+const KPI_TONE: Record<Sentiment | "total", { wrap: string; num: string; bar: string }> = {
+  total: { wrap: "from-[#0f5c56] to-[#0c1614] text-white", num: "text-white", bar: "bg-white/70" },
+  negative: { wrap: "from-rose-50 to-white text-ink", num: "text-rose-700", bar: "bg-rose-500" },
+  positive: { wrap: "from-emerald-50 to-white text-ink", num: "text-emerald-700", bar: "bg-emerald-500" },
+  neutral: { wrap: "from-slate-50 to-white text-ink", num: "text-slate-700", bar: "bg-slate-400" },
+  irrelevant: { wrap: "from-zinc-50 to-white text-ink", num: "text-zinc-500", bar: "bg-zinc-300" },
 };
 
 function fmtPKT(iso: string | null | undefined) {
@@ -54,6 +55,12 @@ function fmtPKT(iso: string | null | undefined) {
   );
 }
 
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "?";
+  return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
+}
+
 export default function Dashboard() {
   const [data, setData] = useState<PostsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,10 +68,13 @@ export default function Dashboard() {
   const [sentiment, setSentiment] = useState<Sentiment | "all" | "pending">("all");
   const [source, setSource] = useState("all");
   const [status, setStatus] = useState<"all" | Status>("all");
+  const [authorType, setAuthorType] = useState<"all" | AuthorType>("all");
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [demoMode, setDemoMode] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q), 300);
@@ -79,16 +89,20 @@ export default function Dashboard() {
       if (sentiment !== "all") p.set("sentiment", sentiment);
       if (source !== "all") p.set("source", source);
       if (status !== "all") p.set("status", status);
+      if (authorType !== "all") p.set("authorType", authorType);
       if (debouncedQ) p.set("q", debouncedQ);
       const res = await fetch("/api/posts?" + p.toString(), { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       setData((await res.json()) as PostsResponse);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load");
+      setDemoMode(false);
+    } catch {
+      setData(buildDemoPostsResponse({ sentiment, source, status, authorType, q: debouncedQ }));
+      setDemoMode(true);
+      setError(null);
     } finally {
       setLoading(false);
     }
-  }, [sentiment, source, status, debouncedQ]);
+  }, [sentiment, source, status, authorType, debouncedQ]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -98,7 +112,23 @@ export default function Dashboard() {
   async function toggleStatus(post: PostDoc) {
     const next: Status = post.status === "addressed" ? "open" : "addressed";
     setBusy((b) => ({ ...b, [post._id]: true }));
+    setActionError(null);
     try {
+      if (demoMode) {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                posts: prev.posts.map((p) => (p._id === post._id ? { ...p, status: next } : p)),
+                statusCounts: {
+                  open: prev.posts.filter((p) => (p._id === post._id ? next : p.status) === "open").length,
+                  addressed: prev.posts.filter((p) => (p._id === post._id ? next : p.status) === "addressed").length,
+                },
+              }
+            : prev
+        );
+        return;
+      }
       const res = await fetch("/api/posts/" + post._id, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -107,7 +137,7 @@ export default function Dashboard() {
       if (!res.ok) throw new Error("HTTP " + res.status);
       await load();
     } catch {
-      alert("Could not update the post status. Please try again.");
+      setActionError("Could not update the post status. Please try again.");
     } finally {
       setBusy((b) => ({ ...b, [post._id]: false }));
     }
@@ -115,7 +145,9 @@ export default function Dashboard() {
 
   const counts = data?.counts ?? { total: 0, negative: 0, positive: 0, neutral: 0, irrelevant: 0, pending: 0 };
   const posts = data?.posts ?? [];
-  const filtersActive = sentiment !== "all" || source !== "all" || status !== "all" || debouncedQ !== "";
+  const filtersActive = sentiment !== "all" || source !== "all" || status !== "all" || authorType !== "all" || debouncedQ !== "";
+  const authorCounts = data?.authorTypeCounts ?? { person: 0, page: 0, unknown: 0 };
+  const classified = counts.negative + counts.positive + counts.neutral + counts.irrelevant;
 
   const kpis = useMemo(
     () =>
@@ -131,127 +163,215 @@ export default function Dashboard() {
 
   return (
     <div className="flex-1">
-      <Nav />
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-indigo-700 text-lg font-bold text-white shadow">
-              BP
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">BahriaPulse</h1>
-              <p className="text-sm text-slate-500">Bahria Town Social Listening Dashboard</p>
-            </div>
+      <section className="border-b border-[var(--bp-line)] bg-white/55 backdrop-blur-sm">
+        <div className="flex flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-teal">Live listening</p>
+            <h1 className="font-display mt-1 text-3xl tracking-tight text-ink sm:text-4xl">Mentions</h1>
+            <p className="mt-2 text-sm leading-6 text-muted sm:text-[15px]">
+              Track resident chatter, surface complaints, and close the loop on posts that need a response.
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="text-sm text-slate-600">
-              <span className="font-semibold text-slate-900">{data?.totalAll ?? "—"}</span> posts stored
-              <span className="mx-2 text-slate-300">|</span>
-              Last synced: <span className="font-medium text-slate-800">{fmtPKT(data?.lastSyncedAt)}</span>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="rounded-2xl border border-[var(--bp-line)] bg-white/80 px-4 py-3 text-sm text-muted shadow-sm">
+              <div>
+                <span className="font-semibold text-ink">{data?.totalAll ?? "—"}</span> posts stored
+              </div>
+              <div className="mt-0.5 text-xs">Last synced {fmtPKT(data?.lastSyncedAt)}</div>
             </div>
-            <Link
-              href="/pipeline"
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
-            >
-              Open Pipeline →
-            </Link>
+            <div className="flex gap-2">
+              <button
+                onClick={() => load()}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--bp-line)] bg-white px-4 text-sm font-semibold text-ink transition hover:bg-[#f7faf8]"
+              >
+                Refresh
+              </button>
+              <Link
+                href="/pipeline"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0f5c56] px-4 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,92,86,0.28)] transition hover:bg-[#0c4b46]"
+              >
+                Open Pipeline
+              </Link>
+            </div>
           </div>
         </div>
-      </header>
+      </section>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <main className="px-4 py-6 sm:px-6">
+        {demoMode ? (
+          <div className="mb-5">
+            <DemoBanner>Demo mentions for the client walkthrough. Connect MongoDB to load the live Facebook feed.</DemoBanner>
+          </div>
+        ) : null}
+        {counts.pending > 0 && (
+          <Link
+            href="/pipeline"
+            className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-sm"
+          >
+            <span>
+              <span className="font-semibold">{counts.pending}</span> post{counts.pending === 1 ? "" : "s"} waiting for AI classification.
+            </span>
+            <span className="font-semibold">Classify now →</span>
+          </Link>
+        )}
+
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {kpis.map((k) => {
             const active = (k.key === "total" && sentiment === "all") || sentiment === k.key;
+            const value = counts[k.key] ?? 0;
+            const share = k.key === "total" ? 100 : classified ? Math.round((value / classified) * 100) : 0;
+            const tone = KPI_TONE[k.key];
             return (
               <button
                 key={k.key}
                 onClick={() => setSentiment(k.key === "total" ? "all" : k.key)}
                 className={
-                  "rounded-xl border p-4 text-left shadow-sm transition hover:shadow " +
-                  CARD[k.key] +
-                  (active ? " ring-2 ring-sky-500 ring-offset-1" : "")
+                  "overflow-hidden rounded-2xl border border-[var(--bp-line)] bg-gradient-to-br p-4 text-left shadow-[0_10px_30px_rgba(16,33,28,0.05)] transition hover:-translate-y-0.5 " +
+                  tone.wrap +
+                  (active ? " ring-2 ring-[#1a8a7e] ring-offset-2 ring-offset-[#f3f6f4]" : "")
                 }
               >
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{k.label}</div>
-                <div className={"mt-1 text-3xl font-bold " + NUM[k.key]}>{counts[k.key] ?? 0}</div>
+                <div className={"text-[11px] font-semibold uppercase tracking-[0.16em] " + (k.key === "total" ? "text-white/70" : "text-muted")}>
+                  {k.label}
+                </div>
+                <div className={"mt-2 font-display text-3xl leading-none " + tone.num}>{data ? value : "—"}</div>
+                <div className={"mt-3 h-1.5 overflow-hidden rounded-full " + (k.key === "total" ? "bg-white/15" : "bg-black/5")}>
+                  <div className={"h-full rounded-full " + tone.bar} style={{ width: share + "%" }} />
+                </div>
+                <div className={"mt-2 text-[11px] " + (k.key === "total" ? "text-white/60" : "text-muted")}>
+                  {!data ? "Waiting for feed" : k.key === "total" ? "Across all sources" : share + "% of classified"}
+                </div>
               </button>
             );
           })}
         </section>
 
-        <section className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center">
-          <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
-            {SENTIMENTS.map((s) => (
-              <button
-                key={s.key}
-                onClick={() => setSentiment(s.key)}
-                className={
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition " +
-                  (sentiment === s.key ? "bg-white text-slate-900 shadow" : "text-slate-600 hover:text-slate-900")
-                }
+        <section className="bp-card sticky top-[4.6rem] z-20 mt-6 rounded-2xl p-3 sm:p-4">
+          <div className="flex flex-col gap-3">
+            <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+              {SENTIMENTS.map((s) => (
+                <button
+                  key={s.key}
+                  onClick={() => setSentiment(s.key)}
+                  className={
+                    "shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold transition " +
+                    (sentiment === s.key ? "bg-[#0c1614] text-white" : "bg-[#eef3f0] text-muted hover:text-ink")
+                  }
+                >
+                  {s.label}
+                  {s.key !== "all" && data ? (
+                    <span className="ml-1.5 text-[11px] opacity-70">{counts[s.key] ?? 0}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_minmax(14rem,1.3fr)_auto]">
+              <select
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+                className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
               >
-                {s.label}
-              </button>
-            ))}
+                <option value="all">All groups / sources</option>
+                {(data?.sources ?? []).map((s) => (
+                  <option key={s.name} value={s.name}>
+                    {s.name} ({s.count})
+                  </option>
+                ))}
+              </select>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as "all" | Status)}
+                className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
+              >
+                <option value="all">All statuses</option>
+                <option value="open">Open ({data?.statusCounts.open ?? 0})</option>
+                <option value="addressed">Addressed ({data?.statusCounts.addressed ?? 0})</option>
+              </select>
+              <select
+                value={authorType}
+                onChange={(e) => setAuthorType(e.target.value as "all" | AuthorType)}
+                className="min-h-11 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
+              >
+                <option value="all">All authors</option>
+                <option value="person">People ({authorCounts.person})</option>
+                <option value="page">Facebook Pages ({authorCounts.page})</option>
+                <option value="unknown">Unknown author ({authorCounts.unknown})</option>
+              </select>
+              <label className="relative block">
+                <span className="sr-only">Search posts</span>
+                <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" fill="none" aria-hidden>
+                  <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M16 16.5 20 20.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search posts, authors, summaries…"
+                  className="min-h-11 w-full rounded-xl border border-[var(--bp-line)] bg-white py-2 pl-9 pr-3 text-sm text-ink placeholder:text-muted"
+                />
+              </label>
+              {filtersActive && (
+                <button
+                  onClick={() => {
+                    setSentiment("all");
+                    setSource("all");
+                    setStatus("all");
+                    setAuthorType("all");
+                    setQ("");
+                  }}
+                  className="min-h-11 rounded-xl px-3 text-sm font-semibold text-teal hover:bg-[#eef3f0]"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
           </div>
-          <select
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
-          >
-            <option value="all">All groups / sources</option>
-            {(data?.sources ?? []).map((s) => (
-              <option key={s.name} value={s.name}>
-                {s.name} ({s.count})
-              </option>
-            ))}
-          </select>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as "all" | Status)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
-          >
-            <option value="all">All statuses</option>
-            <option value="open">Open ({data?.statusCounts.open ?? 0})</option>
-            <option value="addressed">Addressed ({data?.statusCounts.addressed ?? 0})</option>
-          </select>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search posts, authors, summaries…"
-            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400"
-          />
-          {filtersActive && (
-            <button
-              onClick={() => {
-                setSentiment("all");
-                setSource("all");
-                setStatus("all");
-                setQ("");
-              }}
-              className="text-sm font-medium text-sky-700 hover:underline"
-            >
-              Clear
-            </button>
-          )}
         </section>
 
-        <div className="mt-4 flex items-center justify-between text-sm text-slate-500">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
           <span>
-            {loading ? "Loading…" : "Showing " + posts.length + " post" + (posts.length === 1 ? "" : "s")}
-            {filtersActive ? " (filtered)" : ""}
+            {error && !data ? "Feed unavailable" : loading ? "Updating feed…" : "Showing " + posts.length + " post" + (posts.length === 1 ? "" : "s")}
+            {filtersActive && data ? " (filtered)" : ""}
           </span>
-          {error && <span className="text-red-600">Error: {error}</span>}
+          {(error || actionError) && <span className="font-medium text-rose-700">{error ? "Error: " + error : actionError}</span>}
         </div>
 
         <section className="mt-3 grid gap-3">
-          {!loading && posts.length === 0 && (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">
-              No posts match these filters.
+          {loading && !data &&
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="bp-card rounded-2xl p-5">
+                <div className="bp-skeleton h-4 w-40 rounded-full" />
+                <div className="bp-skeleton mt-4 h-5 w-3/4 rounded-full" />
+                <div className="bp-skeleton mt-3 h-4 w-full rounded-full" />
+                <div className="bp-skeleton mt-2 h-4 w-5/6 rounded-full" />
+              </div>
+            ))}
+
+          {error && !data && (
+            <div className="bp-card rounded-2xl px-6 py-14 text-center">
+              <div className="font-display text-2xl text-ink">Could not load posts</div>
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted">The listening feed is unavailable right now. Check the connection and try again.</p>
+              <button onClick={() => load()} className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#0f5c56] px-4 text-sm font-semibold text-white">
+                Try again
+              </button>
             </div>
           )}
+
+          {!loading && data && posts.length === 0 && (
+            <div className="bp-card rounded-2xl border-dashed px-6 py-14 text-center">
+              <div className="font-display text-2xl text-ink">No posts in this view</div>
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted">
+                Try another sentiment, source, or search. New Facebook posts arrive from the Pipeline.
+              </p>
+              <Link href="/pipeline" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#0f5c56] px-4 text-sm font-semibold text-white">
+                Go to Pipeline
+              </Link>
+            </div>
+          )}
+
           {posts.map((p) => {
+            const pending = p.pipelineStatus === "pending" || !p.sentiment;
+            const tone: Sentiment | "pending" = pending || !p.sentiment ? "pending" : p.sentiment;
             const long = (p.text || "").length > 280;
             const open = !!expanded[p._id];
             const text = long && !open ? p.text.slice(0, 280) + "…" : p.text;
@@ -259,72 +379,91 @@ export default function Dashboard() {
               <article
                 key={p._id}
                 className={
-                  "rounded-xl border bg-white p-4 shadow-sm " +
-                  (p.status === "addressed" ? "border-emerald-200 opacity-80" : "border-slate-200")
+                  "bp-card relative overflow-hidden rounded-2xl p-4 sm:p-5 " +
+                  (p.status === "addressed" ? "opacity-85" : "")
                 }
               >
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  {p.pipelineStatus === "pending" || !p.sentiment ? (
-                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-800 ring-1 ring-amber-200">Pending</span>
+                <span className={"absolute inset-y-0 left-0 w-1.5 " + STRIPE[tone]} />
+                <div className="flex flex-wrap items-center gap-2 pl-2 text-xs">
+                  {pending || !p.sentiment ? (
+                    <span className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 ring-1 ring-amber-200">Pending</span>
                   ) : (
-                    <span className={"rounded-full px-2.5 py-0.5 font-semibold capitalize ring-1 " + BADGE[p.sentiment]}>{p.sentiment}</span>
+                    <span className={"rounded-full px-2.5 py-1 font-semibold capitalize ring-1 " + BADGE[p.sentiment]}>{p.sentiment}</span>
                   )}
                   {p.sentiment === "negative" && p.emailedAt ? (
-                    <span className="rounded-full bg-sky-50 px-2.5 py-0.5 font-medium text-sky-700 ring-1 ring-sky-100">Emailed</span>
+                    <span className="rounded-full bg-sky-50 px-2.5 py-1 font-medium text-sky-700 ring-1 ring-sky-100">Emailed</span>
                   ) : null}
-                  {p.category && <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 font-medium text-indigo-700 ring-1 ring-indigo-100">{p.category}</span>}
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-600">
-                    {p.sourceType === "search" ? "🔎 " : "👥 "}
-                    {p.sourceName}
+                  {p.category && <span className="rounded-full bg-[#eef6f4] px-2.5 py-1 font-medium text-teal ring-1 ring-[#d5e8e4]">{p.category}</span>}
+                  <span className="rounded-full bg-[#eef3f0] px-2.5 py-1 font-medium text-muted">
+                    {p.sourceType === "search" ? "Search" : "Group"} · {p.sourceName}
                   </span>
                   <span
                     className={
-                      "rounded-full px-2.5 py-0.5 font-medium " +
-                      (p.status === "addressed" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700")
+                      "rounded-full px-2.5 py-1 font-medium " +
+                      (p.authorType === "page"
+                        ? "bg-indigo-50 text-indigo-700"
+                        : p.authorType === "person"
+                          ? "bg-slate-100 text-slate-700"
+                          : "bg-zinc-100 text-zinc-500")
+                    }
+                  >
+                    {p.authorType === "page" ? "Facebook Page" : p.authorType === "person" ? "Person" : "Author unknown"}
+                  </span>
+                  <span
+                    className={
+                      "rounded-full px-2.5 py-1 font-medium " +
+                      (p.status === "addressed" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")
                     }
                   >
                     {p.status === "addressed" ? "Addressed" : "Open"}
                   </span>
-                  <span className="ml-auto text-slate-500">{fmtPKT(p.postedAt)}</span>
+                  <span className="ml-auto text-muted">{fmtPKT(p.postedAt)}</span>
                 </div>
 
-                <p className="mt-3 text-[15px] font-semibold text-slate-900">{p.pipelineStatus === "pending" ? "Awaiting AI classification" : p.summary}</p>
-                <p className="mt-1 whitespace-pre-line text-sm text-slate-600">
+                <p className="mt-3 pl-2 text-[15px] font-semibold leading-6 text-ink">
+                  {pending ? "Awaiting AI classification" : p.summary}
+                </p>
+                <p className="mt-1.5 whitespace-pre-line pl-2 text-sm leading-6 text-muted">
                   {text}
                   {long && (
-                    <button onClick={() => setExpanded((e) => ({ ...e, [p._id]: !open }))} className="ml-1 font-medium text-sky-700 hover:underline">
+                    <button onClick={() => setExpanded((e) => ({ ...e, [p._id]: !open }))} className="ml-1 font-semibold text-teal hover:underline">
                       {open ? "Show less" : "Show more"}
                     </button>
                   )}
                 </p>
 
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
-                  <span>
-                    By <span className="font-medium text-slate-700">{p.authorName}</span>
-                  </span>
-                  <span>👍 {p.likesCount ?? 0}</span>
-                  <span>💬 {p.commentsCount ?? 0}</span>
-                  <span>↗ {p.sharesCount ?? 0} shares</span>
-                  <div className="ml-auto flex items-center gap-2">
+                <div className="mt-4 flex flex-col gap-3 pl-2 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0c1614] text-[11px] font-bold text-white">
+                      {initials(p.authorName || "U")}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-ink">{p.authorName}</div>
+                      <div className="text-xs text-muted">
+                        {p.likesCount ?? 0} likes · {p.commentsCount ?? 0} comments · {p.sharesCount ?? 0} shares
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
                     <a
                       href={p.postUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                      className="inline-flex min-h-10 items-center rounded-xl border border-[var(--bp-line)] px-3 text-xs font-semibold text-ink transition hover:bg-[#f7faf8]"
                     >
-                      View Post ↗
+                      View post
                     </a>
                     <button
                       onClick={() => toggleStatus(p)}
                       disabled={!!busy[p._id]}
                       className={
-                        "rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 " +
+                        "inline-flex min-h-10 items-center rounded-xl px-3 text-xs font-semibold transition disabled:opacity-60 " +
                         (p.status === "addressed"
-                          ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                          : "bg-emerald-600 text-white hover:bg-emerald-700")
+                          ? "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                          : "bg-emerald-700 text-white hover:bg-emerald-800")
                       }
                     >
-                      {p.status === "addressed" ? "Reopen" : "Mark Addressed"}
+                      {busy[p._id] ? "Saving…" : p.status === "addressed" ? "Reopen" : "Mark addressed"}
                     </button>
                   </div>
                 </div>
@@ -333,10 +472,6 @@ export default function Dashboard() {
           })}
         </section>
       </main>
-
-      <footer className="mx-auto max-w-7xl px-4 pb-8 pt-2 text-center text-xs text-slate-400 sm:px-6">
-        BahriaPulse · Facebook group &amp; public search posts · Sentiment classified with AI · Times shown in Pakistan time (PKT)
-      </footer>
     </div>
   );
 }

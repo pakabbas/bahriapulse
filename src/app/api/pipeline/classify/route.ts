@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { classifyPostsStrict } from "@/lib/gemini";
+import { preferAuthorType, resolveAuthorType } from "@/lib/author";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -31,6 +32,14 @@ export async function POST(req: NextRequest) {
         sourceName: String(d.sourceName ?? ""),
         authorName: String(d.authorName ?? ""),
         text: String(d.text ?? ""),
+        postUrl: String(d.postUrl ?? ""),
+        authorUrl: typeof d.authorUrl === "string" ? d.authorUrl : null,
+        authorType: resolveAuthorType({
+          stored: d.authorType,
+          authorName: String(d.authorName ?? ""),
+          authorUrl: typeof d.authorUrl === "string" ? d.authorUrl : null,
+          postUrl: String(d.postUrl ?? ""),
+        }),
       }))
     );
     if (!cls.ok) {
@@ -46,6 +55,12 @@ export async function POST(req: NextRequest) {
     const ops = batch.map((d, i) => {
       const c = cls.results[i];
       breakdown[c.sentiment]++;
+      const scrapedType = resolveAuthorType({
+        stored: d.authorType,
+        authorName: String(d.authorName ?? ""),
+        authorUrl: typeof d.authorUrl === "string" ? d.authorUrl : null,
+        postUrl: String(d.postUrl ?? ""),
+      });
       return {
         updateOne: {
           filter: { _id: d._id, pipelineStatus: "pending" },
@@ -54,6 +69,7 @@ export async function POST(req: NextRequest) {
               sentiment: c.sentiment,
               summary: c.summary,
               category: c.category,
+              authorType: preferAuthorType(scrapedType, c.authorType),
               pipelineStatus: "processed",
               processedAt: now,
             },

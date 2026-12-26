@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { classifyPosts } from "@/lib/gemini";
+import { detectAuthorFromScrape, preferAuthorType, type AuthorType } from "@/lib/author";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -21,6 +22,8 @@ interface Norm {
   sourceName: string;
   sourceUrl: string;
   authorName: string;
+  authorType: AuthorType;
+  authorUrl: string | null;
   text: string;
   postedAt: Date | null;
   likesCount: number;
@@ -49,14 +52,16 @@ function normalize(it: Raw, src: string, scrapedAt: Date): Norm | null {
     const kinds = atts.map((a) => a.__typename).filter(Boolean);
     text = kinds.length ? "[" + kinds.join("/") + " post with no caption]" : "[Post with no text]";
   }
-  const user = (it.user ?? {}) as Raw;
+  const author = detectAuthorFromScrape(it, "group");
   return {
     postUrl: url,
     postId: String(it.legacyId ?? it.id ?? ""),
     sourceType: "group",
     sourceName: typeof it.groupTitle === "string" && it.groupTitle ? it.groupTitle : src,
     sourceUrl: src,
-    authorName: typeof user.name === "string" ? user.name : "Unknown",
+    authorName: author.authorName,
+    authorType: author.authorType,
+    authorUrl: author.authorUrl,
     text,
     postedAt: typeof it.time === "string" ? new Date(it.time) : null,
     likesCount: Number(it.likesCount ?? 0),
@@ -126,7 +131,7 @@ export async function POST() {
         fresh.map((p, i) => ({
           updateOne: {
             filter: { postUrl: p.postUrl },
-            update: { $setOnInsert: { ...p, ...cls[i], status: "open", firstSeenAt: new Date() } },
+            update: { $setOnInsert: { ...p, ...cls[i], authorType: preferAuthorType(p.authorType, cls[i]?.authorType), status: "open", firstSeenAt: new Date() } },
             upsert: true,
           },
         }))

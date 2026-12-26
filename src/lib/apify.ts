@@ -1,3 +1,5 @@
+import { detectAuthorFromScrape, type AuthorType } from "./author";
+
 type Raw = Record<string, unknown>;
 
 export interface NormPost {
@@ -7,6 +9,8 @@ export interface NormPost {
   sourceName: string;
   sourceUrl: string;
   authorName: string;
+  authorType: AuthorType;
+  authorUrl: string | null;
   text: string;
   postedAt: Date | null;
   likesCount: number;
@@ -72,14 +76,16 @@ function normalizeGroup(it: Raw, sourceName: string, sourceUrl: string, scrapedA
     const kinds = atts.map((a) => a.__typename).filter(Boolean);
     text = kinds.length ? "[" + kinds.join("/") + " post with no caption]" : "[Post with no text]";
   }
-  const user = (it.user ?? {}) as Raw;
+  const author = detectAuthorFromScrape(it, "group");
   return {
     postUrl: cleanUrl(rawUrl),
     postId: String(it.legacyId ?? it.id ?? ""),
     sourceType: "group",
     sourceName: typeof it.groupTitle === "string" && it.groupTitle ? it.groupTitle : sourceName,
     sourceUrl,
-    authorName: typeof user.name === "string" ? user.name : "Unknown",
+    authorName: author.authorName,
+    authorType: author.authorType,
+    authorUrl: author.authorUrl,
     text,
     postedAt: typeof it.time === "string" ? new Date(it.time) : null,
     likesCount: Number(it.likesCount ?? 0) || 0,
@@ -98,7 +104,7 @@ function normalizeSearch(it: Raw, sourceName: string, sourceUrl: string, scraped
     const bits = [typeof it.author_title === "string" ? it.author_title : "", alt ? "(" + alt + ")" : ""].filter(Boolean);
     text = bits.length ? "[" + bits.join(" ") + "]" : "[" + (typeof it.type === "string" ? it.type : "Media") + " post with no caption]";
   }
-  const author = (it.author ?? {}) as Raw;
+  const author = detectAuthorFromScrape(it, "search");
   const postedAt =
     typeof it.published_at === "string"
       ? new Date(it.published_at)
@@ -111,7 +117,9 @@ function normalizeSearch(it: Raw, sourceName: string, sourceUrl: string, scraped
     sourceType: "search",
     sourceName,
     sourceUrl,
-    authorName: typeof author.name === "string" ? author.name : "Unknown",
+    authorName: author.authorName,
+    authorType: author.authorType,
+    authorUrl: author.authorUrl,
     text,
     postedAt: postedAt && !isNaN(postedAt.getTime()) ? postedAt : null,
     likesCount: Number(it.reactions_count ?? 0) || 0,

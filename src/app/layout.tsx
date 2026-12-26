@@ -1,19 +1,37 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import Shell from "./shell";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const display = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const ui = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-ui",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "BahriaPulse — Bahria Town Social Listening Dashboard",
-  description: "Facebook group and public post sentiment for Bahria Town",
+  title: "BahriaPulse CRM — Bahria Town Social Operations",
+  description: "Social listening and resident case management for Bahria Town",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0c1614",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">{children}</body>
+    <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${ui.variable} h-full antialiased`}>
+      <body className="min-h-full text-ink">
+        <Shell>{children}</Shell>
+      </body>
     </html>
   );
 }

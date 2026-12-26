@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Nav from "../nav";
+import { DEMO_PIPELINE_STATUS } from "@/lib/demo-crm";
+import { DemoBanner } from "../ui";
 
 interface Source {
   index: number;
@@ -53,6 +54,7 @@ export default function PipelinePage() {
   const [emailing, setEmailing] = useState(false);
   const [emailMsg, setEmailMsg] = useState<string | null>(null);
   const [emailErr, setEmailErr] = useState(false);
+  const [demoMode, setDemoMode] = useState(false);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -61,10 +63,14 @@ export default function PipelinePage() {
       if (!res.ok) throw new Error(j.error || "HTTP " + res.status);
       setStatus(j as StatusResp);
       setStatusErr(null);
+      setDemoMode(false);
       setTo((prev) => prev || j.smtpUser || "");
       setRows((prev) => (prev.length ? prev : (j.sources as Source[]).map(() => ({ state: "idle" as RowState, detail: "Waiting" }))));
-    } catch (e) {
-      setStatusErr(e instanceof Error ? e.message : "Failed to load status");
+    } catch {
+      setStatus(DEMO_PIPELINE_STATUS);
+      setStatusErr(null);
+      setDemoMode(true);
+      setRows(DEMO_PIPELINE_STATUS.sources.map(() => ({ state: "idle" as RowState, detail: "Demo source · waiting" })));
     }
   }, []);
 
@@ -76,6 +82,10 @@ export default function PipelinePage() {
 
   async function runFetch() {
     if (!sources.length) return;
+    if (demoMode) {
+      setFetchMsg("Demo mode: live Facebook fetch needs MongoDB and Apify credentials.");
+      return;
+    }
     setFetching(true);
     setFetchDone(0);
     setFetchMsg(null);
@@ -120,6 +130,10 @@ export default function PipelinePage() {
   }
 
   async function runClassify() {
+    if (demoMode) {
+      setClassifyMsg("Demo mode: live Gemini classification needs MongoDB and a Gemini API key.");
+      return;
+    }
     setClassifying(true);
     setClassifyMsg(null);
     setClassifyLog([]);
@@ -165,6 +179,11 @@ export default function PipelinePage() {
   }
 
   async function runEmail() {
+    if (demoMode) {
+      setEmailErr(true);
+      setEmailMsg("Demo mode: live email needs SMTP credentials.");
+      return;
+    }
     setEmailing(true);
     setEmailMsg(null);
     setEmailErr(false);
@@ -191,171 +210,217 @@ export default function PipelinePage() {
   const classifyPct = classifyTotal ? Math.min(100, Math.round((classifyDone / classifyTotal) * 100)) : 0;
 
   const cards = [
-    { label: "Pending", value: status?.pending, cls: "border-amber-200 bg-amber-50 text-amber-700" },
-    { label: "Processed", value: status?.processed, cls: "border-sky-200 bg-sky-50 text-sky-700" },
-    { label: "Negative Ready to Email", value: status?.negativeUnsent, cls: "border-red-200 bg-red-50 text-red-700" },
-    { label: "Already Emailed", value: status?.negativeSent, cls: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+    { label: "Pending", value: status?.pending, hint: "Need classification", tone: "text-amber-800" },
+    { label: "Processed", value: status?.processed, hint: "Ready on dashboard", tone: "text-teal" },
+    { label: "Ready to email", value: status?.negativeUnsent, hint: "Negative and unsent", tone: "text-rose-700" },
+    { label: "Already emailed", value: status?.negativeSent, hint: "Alerts delivered", tone: "text-emerald-700" },
+  ];
+
+  const stepState = [
+    fetching ? "running" : fetchDone > 0 ? "done" : "idle",
+    classifying ? "running" : classifyDone > 0 ? "done" : "idle",
+    emailing ? "running" : emailMsg && !emailErr ? "done" : "idle",
   ];
 
   return (
     <div className="flex-1">
-      <Nav />
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Pipeline</h1>
-          <p className="text-sm text-slate-500">Fetch Facebook posts, classify them with AI, then email the negative ones.</p>
+      <section className="border-b border-[var(--bp-line)] bg-white/55 backdrop-blur-sm">
+        <div className="px-4 py-6 sm:px-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-teal">Operations</p>
+          <h1 className="font-display mt-1 text-3xl tracking-tight text-ink sm:text-4xl">Pipeline</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-[15px]">
+            Fetch Facebook posts, classify them with AI, then email the negative ones to the team.
+          </p>
+          <ol className="mt-5 grid gap-2 sm:grid-cols-3">
+            {["Fetch", "Classify", "Email"].map((label, i) => (
+              <li key={label} className="bp-card flex items-center gap-3 rounded-2xl px-4 py-3">
+                <span
+                  className={
+                    "flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold " +
+                    (stepState[i] === "running"
+                      ? "bg-amber-300 text-[#0c1614]"
+                      : stepState[i] === "done"
+                        ? "bg-emerald-600 text-white"
+                        : "bg-[#0c1614] text-white")
+                  }
+                >
+                  {i + 1}
+                </span>
+                <div>
+                  <div className="text-sm font-semibold text-ink">{label}</div>
+                  <div className="text-[11px] uppercase tracking-wide text-muted">
+                    {stepState[i] === "running" ? "In progress" : stepState[i] === "done" ? "Completed" : "Ready"}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
-      </header>
+      </section>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {statusErr && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">{statusErr}</div>}
+      <main className="px-4 py-6 sm:px-6">
+        {demoMode ? (
+          <div className="mb-4">
+            <DemoBanner>Demo pipeline for the client walkthrough. Live fetch, classify, and email need environment credentials.</DemoBanner>
+          </div>
+        ) : null}
+        {statusErr && <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{statusErr}</div>}
+
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {cards.map((c) => (
-            <div key={c.label} className={"rounded-xl border p-4 shadow-sm " + c.cls}>
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{c.label}</div>
-              <div className="mt-1 text-3xl font-bold">{c.value ?? "—"}</div>
+            <div key={c.label} className="bp-card rounded-2xl p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{c.label}</div>
+              <div className={"mt-2 font-display text-3xl " + c.tone}>{c.value ?? "—"}</div>
+              <div className="mt-2 text-[11px] text-muted">{c.hint}</div>
             </div>
           ))}
         </section>
 
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wide text-sky-700">Step 1</div>
-              <h2 className="text-lg font-bold text-slate-900">Fetch from Facebook</h2>
-              <p className="text-sm text-slate-500">Pulls the 3 groups and 3 searches and saves new posts as Pending. Existing posts are left unchanged.</p>
+        <section className="bp-card mt-6 rounded-2xl p-4 sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="max-w-2xl">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal">Step 1</div>
+              <h2 className="font-display mt-1 text-2xl text-ink">Fetch from Facebook</h2>
+              <p className="mt-1 text-sm leading-6 text-muted">
+                Pulls the 3 groups and 3 searches and saves new posts as Pending. Search results keep Facebook’s person/Page author type when it is available. Existing posts stay unchanged.
+              </p>
             </div>
-            <div className="flex items-center gap-2">
-              <label className="text-sm text-slate-600">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-muted">
                 Posts per source
                 <select
                   value={limit}
                   onChange={(e) => setLimit(Number(e.target.value))}
                   disabled={fetching}
-                  className="ml-2 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                  className="bg-transparent font-semibold text-ink"
                 >
                   {LIMITS.map((n) => (
-                    <option key={n} value={n}>{n}</option>
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
                   ))}
                 </select>
               </label>
               <button
                 onClick={runFetch}
                 disabled={fetching || classifying || !sources.length}
-                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0f5c56] px-4 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,92,86,0.25)] transition hover:bg-[#0c4b46] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {fetching ? "Fetching…" : "Run Step 1: Fetch from Facebook"}
+                {fetching ? "Fetching…" : "Run Step 1"}
               </button>
             </div>
           </div>
 
-          <div className="mt-4">
-            <div className="mb-1 flex justify-between text-xs text-slate-500">
+          <div className="mt-5">
+            <div className="mb-1.5 flex justify-between text-xs text-muted">
               <span>Progress</span>
-              <span>{fetchDone}/{sources.length || 6}</span>
+              <span>
+                {fetchDone}/{sources.length || 6}
+              </span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-sky-600 transition-all" style={{ width: fetchPct + "%" }} />
+            <div className="h-2 overflow-hidden rounded-full bg-[#e7eeeb]">
+              <div className="h-full rounded-full bg-[#0f5c56] transition-all" style={{ width: fetchPct + "%" }} />
             </div>
           </div>
 
-          <ul className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-100">
+          <ul className="mt-4 grid gap-2 md:grid-cols-2">
             {sources.map((s, i) => {
               const row = rows[i] ?? { state: "idle" as RowState, detail: "Waiting" };
               return (
-                <li key={s.index} className="flex items-start gap-3 px-3 py-2.5 text-sm">
-                  <span className="mt-0.5 w-5 text-center">
-                    {row.state === "running" ? <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-sky-600 border-t-transparent" /> : null}
+                <li key={s.index} className="flex items-start gap-3 rounded-2xl border border-[var(--bp-line)] bg-[#f8fbf9] px-3 py-3 text-sm">
+                  <span className="mt-0.5 flex h-6 w-6 items-center justify-center">
+                    {row.state === "running" ? <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[#0f5c56] border-t-transparent" /> : null}
                     {row.state === "done" ? <span className="font-bold text-emerald-600">✓</span> : null}
-                    {row.state === "error" ? <span className="font-bold text-red-600">✕</span> : null}
-                    {row.state === "idle" ? <span className="text-slate-300">○</span> : null}
+                    {row.state === "error" ? <span className="font-bold text-rose-600">✕</span> : null}
+                    {row.state === "idle" ? <span className="h-2.5 w-2.5 rounded-full bg-slate-300" /> : null}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium text-slate-800">
-                      {s.type === "search" ? "🔎 " : "👥 "}
-                      {s.name}
+                    <div className="font-semibold text-ink">
+                      {s.type === "search" ? "Search" : "Group"} · {s.name}
                     </div>
-                    <div className={"text-xs " + (row.state === "error" ? "text-red-600" : "text-slate-500")}>{row.detail}</div>
+                    <div className={"mt-0.5 text-xs leading-5 " + (row.state === "error" ? "text-rose-600" : "text-muted")}>{row.detail}</div>
                   </div>
                 </li>
               );
             })}
           </ul>
-          {fetchMsg && <p className="mt-3 text-sm text-slate-700">{fetchMsg}</p>}
+          {fetchMsg && <p className="mt-3 rounded-xl bg-[#eef6f4] px-3 py-2 text-sm text-ink">{fetchMsg}</p>}
         </section>
 
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Step 2</div>
-              <h2 className="text-lg font-bold text-slate-900">Enrich / Classify using AI</h2>
-              <p className="text-sm text-slate-500">Classifies pending posts with Gemini and marks them Processed.</p>
+        <section className="bp-card mt-6 rounded-2xl p-4 sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="max-w-2xl">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal">Step 2</div>
+              <h2 className="font-display mt-1 text-2xl text-ink">Enrich and classify</h2>
+              <p className="mt-1 text-sm leading-6 text-muted">Classifies pending posts with Gemini, records whether the author is a person or a Facebook Page, and marks them Processed.</p>
             </div>
             <button
               onClick={runClassify}
               disabled={classifying || fetching}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0c1614] px-4 text-sm font-semibold text-white transition hover:bg-[#17302b] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {classifying ? "Classifying…" : "Run Step 2: Classify Pending Posts"}
+              {classifying ? "Classifying…" : "Run Step 2"}
             </button>
           </div>
-          <div className="mt-4">
-            <div className="mb-1 flex justify-between text-xs text-slate-500">
+          <div className="mt-5">
+            <div className="mb-1.5 flex justify-between text-xs text-muted">
               <span>Classified</span>
-              <span>{classifyDone} / {classifyTotal || status?.pending || 0}</span>
+              <span>
+                {classifyDone} / {classifyTotal || status?.pending || 0}
+              </span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: classifyPct + "%" }} />
+            <div className="h-2 overflow-hidden rounded-full bg-[#e7eeeb]">
+              <div className="h-full rounded-full bg-[#1a8a7e] transition-all" style={{ width: classifyPct + "%" }} />
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full bg-red-100 px-2.5 py-0.5 font-semibold text-red-700">Negative {tally.negative}</span>
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-semibold text-emerald-700">Positive {tally.positive}</span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-700">Neutral {tally.neutral}</span>
-            <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 font-semibold text-zinc-500">Irrelevant {tally.irrelevant}</span>
+            <span className="rounded-full bg-rose-50 px-2.5 py-1 font-semibold text-rose-700">Negative {tally.negative}</span>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">Positive {tally.positive}</span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">Neutral {tally.neutral}</span>
+            <span className="rounded-full bg-zinc-100 px-2.5 py-1 font-semibold text-zinc-500">Irrelevant {tally.irrelevant}</span>
           </div>
           {classifyLog.length > 0 && (
-            <ul className="mt-3 max-h-40 overflow-auto rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+            <ul className="mt-3 max-h-40 overflow-auto rounded-2xl bg-[#f4f7f5] p-3 text-xs leading-5 text-muted">
               {classifyLog.map((l, i) => (
                 <li key={i}>{l}</li>
               ))}
             </ul>
           )}
-          {classifyMsg && <p className="mt-3 text-sm text-slate-700">{classifyMsg}</p>}
+          {classifyMsg && <p className="mt-3 rounded-xl bg-[#eef6f4] px-3 py-2 text-sm text-ink">{classifyMsg}</p>}
         </section>
 
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-red-700">Step 3</div>
-            <h2 className="text-lg font-bold text-slate-900">Send negative posts to email</h2>
-            <p className="text-sm text-slate-500">
+        <section className="bp-card mt-6 rounded-2xl p-4 sm:p-5">
+          <div className="max-w-2xl">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-rose-700">Step 3</div>
+            <h2 className="font-display mt-1 text-2xl text-ink">Send negative posts</h2>
+            <p className="mt-1 text-sm leading-6 text-muted">
               Sends processed negative posts that have not been emailed yet, via {status?.smtpUserMasked ?? "the configured Gmail"} SMTP.
               {status && !status.smtpConfigured ? " SMTP is not configured." : ""}
             </p>
           </div>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="flex-1 text-sm text-slate-600">
+          <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto_auto] lg:items-end">
+            <label className="text-sm text-muted">
               Recipient email(s)
               <input
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
                 placeholder="name@example.com, team@example.com"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
+                className="mt-1 min-h-11 w-full rounded-xl border border-[var(--bp-line)] bg-white px-3 text-sm text-ink"
               />
             </label>
-            <label className="flex items-center gap-2 pb-2 text-sm text-slate-600">
-              <input type="checkbox" checked={includeAlreadySent} onChange={(e) => setIncludeAlreadySent(e.target.checked)} />
+            <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
+              <input type="checkbox" checked={includeAlreadySent} onChange={(e) => setIncludeAlreadySent(e.target.checked)} className="h-4 w-4 accent-[#0f5c56]" />
               Include already emailed
             </label>
             <button
               onClick={runEmail}
               disabled={emailing || !status?.smtpConfigured}
-              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-rose-700 px-4 text-sm font-semibold text-white transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {emailing ? "Sending…" : "Run Step 3: Email Negative Posts"}
+              {emailing ? "Sending…" : "Run Step 3"}
             </button>
           </div>
-          {emailMsg && <p className={"mt-3 text-sm " + (emailErr ? "text-red-600" : "text-slate-700")}>{emailMsg}</p>}
+          {emailMsg && <p className={"mt-3 rounded-xl px-3 py-2 text-sm " + (emailErr ? "bg-rose-50 text-rose-700" : "bg-[#eef6f4] text-ink")}>{emailMsg}</p>}
         </section>
       </main>
     </div>

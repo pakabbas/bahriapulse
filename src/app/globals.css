@@ -1,10 +1,105 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-ui);
+  --font-display: var(--font-display);
+  --color-ink: #10211c;
+  --color-muted: #5d6f69;
+  --color-paper: #f3f6f4;
+  --color-night: #0c1614;
+  --color-teal: #0f5c56;
+  --color-brass: #b0893e;
+}
+
+:root {
+  --bp-ink: #10211c;
+  --bp-muted: #5d6f69;
+  --bp-line: rgba(16, 33, 28, 0.1);
+  --bp-paper: #f3f6f4;
+  --bp-card: #ffffff;
+  --bp-teal: #0f5c56;
+  --bp-teal-bright: #1a8a7e;
+  --bp-brass: #b0893e;
+  --bp-night: #0c1614;
+  --bp-night-2: #13211d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  margin: 0;
+  min-height: 100%;
+  color: var(--bp-ink);
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  background:
+    radial-gradient(1100px 480px at 8% -8%, rgba(26, 138, 126, 0.14), transparent 52%),
+    radial-gradient(900px 420px at 100% 0%, rgba(176, 137, 62, 0.12), transparent 48%),
+    linear-gradient(180deg, #eef3f0 0%, var(--bp-paper) 28%, #eef2ef 100%);
+  overflow-x: hidden;
+}
+
+::selection {
+  background: rgba(26, 138, 126, 0.22);
+}
+
+:focus-visible {
+  outline: 2px solid var(--bp-teal-bright);
+  outline-offset: 2px;
+}
+
+.font-display {
+  font-family: var(--font-display), ui-serif, Georgia, serif;
+}
+
+.bp-card {
+  background-color: var(--bp-card);
+  border: 1px solid var(--bp-line);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 10px 30px rgba(16, 33, 28, 0.05);
+}
+
+.bp-skeleton {
+  background: linear-gradient(90deg, #e6ece9 0%, #f7faf8 45%, #e6ece9 100%);
+  background-size: 200% 100%;
+  animation: bp-shimmer 1.4s ease-in-out infinite;
+}
+
+.bp-pulse {
+  animation: bp-pulse 1.8s ease-out infinite;
+}
+
+@keyframes bp-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@keyframes bp-pulse {
+  0% { transform: scale(0.85); opacity: 0.7; }
+  70% { transform: scale(1.35); opacity: 0; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .bp-skeleton,
+  .bp-pulse { animation: none; }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(16, 33, 28, 0.18);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }

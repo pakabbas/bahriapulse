@@ -1,5 +1,5 @@
-import Dashboard from "./dashboard";
+import Overview from "./overview";
 
 export default function Home() {
-  return <Dashboard />;
+  return <Overview />;
 }
